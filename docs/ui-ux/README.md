@@ -1,17 +1,15 @@
-# Smart Café — UI/UX and QA handoff
+# Smart Café — UI/UX handoff
 
-Prepared for Team 12. Scope: customer mobile/web, waiter mobile, barista and manager web, design system, user flows and acceptance test planning.
+Final design revision — December 2026.
 
-## Getting started
-- Import `design/Smart-Cafe.penpot` into Penpot for the original design workspace.
-- Open `prototype/Smart-Cafe-Interactive-Prototype.html` locally in a browser. Choose a role and use the action panel; this is a static navigation demonstration, not a running application.
-- Use `screens/` for individual SVG assets. The manager menu, save and delete screens and the UAT diagrams use the latest corrected standalone exports.
-- Read the specifications and `qa/uat-test-cases.csv` before implementation and testing.
+## Deliverables
+- `design/Smart-Cafe.penpot`: original final user-supplied Penpot archive, authoritative design source. Import through the Penpot dashboard.
+- `screens/`: SVG reference exports reconstructed from the final Penpot shape data, grouped by its nine pages. See [screen inventory](SCREEN_INVENTORY.md). These are not native Penpot exports; font rendering, raw SVG elements and canvas-level overlays may differ. Use Penpot when exact appearance matters.
+- `prototype/Smart-Cafe-Interactive-Prototype.html`: interactive v3 demo; open locally in Chrome or Edge. No server required. This is a separate snapshot and may differ from the final Penpot file.
+- `qa/`: original UAT plan and CSV preserved from the team repository snapshot. Test results are not asserted.
 
-## Implementation context
-The Team 12 technical document v9 describes Flutter customer/waiter clients, React customer/admin web clients and a Java Spring Boot REST backend with JWT/RBAC and deterministic allergen verification. These files are design deliverables, not frontend or backend implementation.
+## Scope
+Customer mobile and web, checkout, table map, waiter, barista, manager, design system and user flows. UI/UX handoff only; no production backend or frontend implementation. Demo code 9036 represents T08. Payments, QR, AI and order/stock data are simulated; not all controls are live or tested.
 
-## Status
-Design assets prepared; native Penpot interactions not implemented. Browser prototype has 129 declared navigation links; runtime interaction testing is pending. All 32 UAT cases are Not run. See OPEN_DECISIONS.md before treating proposed behavior as a backend contract.
-
-The folder layout is proposed; coordinate with the team before merging. Do not enter real payment details. The Penpot export is preserved as supplied; the separate SVGs are the reference for corrected assets if discrepancies arise.
+## Verification
+Penpot archive integrity checked; SVG XML parsing and small raster rendering checked. Native Penpot import, visual parity and full browser UAT remain unverified. Existing QA files are retained as baseline; see `qa/REVISION_CHECKLIST.md` for additional acceptance checks.
