@@ -1,0 +1,89 @@
+spring:
+  application:
+    name: smart-cafe-backend
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/smartcafe}
+    username: ${DB_USERNAME:smartcafe}
+    password: ${DB_PASSWORD:smartcafe}
+    hikari:
+      maximum-pool-size: 15
+      connection-init-sql: SET TIME ZONE 'UTC'
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate          # schema is owned by db/smartcafe_init.sql
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+        default_batch_fetch_size: 50
+        format_sql: false
+  sql:
+    init:
+      mode: never
+  jackson:
+    time-zone: UTC
+    serialization:
+      write-dates-as-timestamps: false
+    default-property-inclusion: always
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 10MB         # FileStorageService enforces the 5 MB business limit (400)
+      max-request-size: 11MB
+
+server:
+  port: ${PORT:8080}
+  error:
+    include-message: always
+
+app:
+  jwt:
+    # Override in production: JWT_SECRET must be at least 32 bytes (HS256).
+    secret: ${JWT_SECRET:smartcafe-dev-secret-change-me-0123456789-abcdefghijklmnop}
+    expiration-minutes: ${JWT_EXPIRATION_MINUTES:480}
+    issuer: smart-cafe-backend
+  upload-dir: ${UPLOAD_DIR:./uploads}
+  business-timezone: Europe/Istanbul
+  cors:
+    allowed-origin-patterns:
+      - http://localhost:3000
+      - http://localhost:5173
+      - http://localhost:[*]
+      - http://127.0.0.1:[*]
+      - http://10.0.2.2:[*]        # Android emulator
+      - http://192.168.*.*:[*]     # devices on the local network
+      - capacitor://localhost
+      - ionic://localhost
+      - exp://*                    # Expo (React Native) dev client
+  table:
+    session-minutes: 5
+    extension-minutes: 3
+  order:
+    review-minutes: 5
+  scheduler:
+    order-expiration-ms: 30000
+    table-alert-ms: 30000
+    initial-delay-ms: 10000
+  ai:
+    provider: rule-based          # Birce: "cloud" / "ollama" implementations of LlmClient plug in here
+    max-recommendations: 3
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+  api-docs:
+    path: /v3/api-docs
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  level:
+    com.smartcafe: INFO
+    org.hibernate.SQL: WARN

@@ -1,0 +1,26 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: smartcafe-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: smartcafe
+      POSTGRES_USER: smartcafe
+      POSTGRES_PASSWORD: smartcafe
+      TZ: UTC
+      PGTZ: UTC
+    ports:
+      - "5432:5432"
+    volumes:
+      - smartcafe-pgdata:/var/lib/postgresql/data
+      # Runs only on the very first start (empty volume), in alphabetical order.
+      - ./docker/initdb/00-create-test-db.sql:/docker-entrypoint-initdb.d/00-create-test-db.sql:ro
+      - ./smartcafe_init.sql:/docker-entrypoint-initdb.d/01-smartcafe_init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U smartcafe -d smartcafe"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  smartcafe-pgdata:

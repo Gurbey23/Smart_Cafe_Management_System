@@ -1,0 +1,7 @@
+﻿target/
+*.jar
+*.log
+.idea/
+.vscode/
+uploads/menu/*
+!uploads/menu/.gitkeep

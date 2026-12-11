@@ -1,0 +1,12 @@
+spring:
+  datasource:
+    url: ${TEST_DB_URL:jdbc:postgresql://localhost:5432/smartcafe_test}
+    username: ${TEST_DB_USERNAME:smartcafe}
+    password: ${TEST_DB_PASSWORD:smartcafe}
+
+app:
+  upload-dir: ./target/test-uploads
+  scheduler:
+    order-expiration-ms: 3600000
+    table-alert-ms: 3600000
+    initial-delay-ms: 3600000
