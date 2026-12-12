@@ -133,7 +133,12 @@ class AppTheme {
   }
 
   static TextStyle display(double size) {
-    const style = TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink);
+    // Playfair varsayılan olarak eski stil rakam çizer ("o3"); düz rakam iste.
+    const style = TextStyle(
+      fontWeight: FontWeight.w700,
+      color: AppColors.ink,
+      fontFeatures: [FontFeature.liningFigures()],
+    );
     return useGoogleFonts
         ? GoogleFonts.playfairDisplay(textStyle: style, fontSize: size)
         : style.copyWith(fontSize: size, fontFamily: 'serif');

@@ -22,8 +22,12 @@ class BrandMark extends StatelessWidget {
           child: const Icon(Icons.coffee_outlined, color: AppColors.white, size: 18),
         ),
         const SizedBox(width: 10),
-        Text('Smart Café', style: AppTheme.display(18)),
-        const Spacer(),
+        Expanded(
+          child: Text('Smart Café',
+              style: AppTheme.display(18),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis),
+        ),
         ?trailing,
       ],
     );

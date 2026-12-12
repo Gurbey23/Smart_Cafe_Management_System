@@ -41,6 +41,7 @@ dependencies:
   uuid: ^4.7.0
   intl: ^0.20.3
   google_fonts: ^8.2.1
+  mobile_scanner: ^7.5.1
 
 dev_dependencies:
   flutter_test:

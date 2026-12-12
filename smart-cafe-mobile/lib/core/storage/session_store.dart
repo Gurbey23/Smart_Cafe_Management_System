@@ -20,6 +20,7 @@ class SessionStore {
 
   static const _kGuestSessionId = 'guest_session_id';
   static const _kMode = 'app_mode';
+  static const _kTableId = 'table_id';
   static const _kStaffSession = 'staff_session';
 
   /// Var olan misafir kimliğini döndürür, yoksa üretip kaydeder.
@@ -34,6 +35,17 @@ class SessionStore {
   /// Backend kendi ürettiği kimliği döndürürse onunla eşitle.
   Future<void> saveGuestSessionId(String id) =>
       _prefs.setString(_kGuestSessionId, id);
+
+  /// Müşterinin oturduğu masa (uygulama yeniden açıldığında geri dönmek için).
+  int? get savedTableId => _prefs.getInt(_kTableId);
+
+  Future<void> saveTableId(int? id) async {
+    if (id == null) {
+      await _prefs.remove(_kTableId);
+    } else {
+      await _prefs.setInt(_kTableId, id);
+    }
+  }
 
   String? get savedMode => _prefs.getString(_kMode);
 
