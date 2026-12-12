@@ -33,49 +33,49 @@ public class FileStorageService {
 
     public String storeMenuImage(MultipartFile file) {
         if (file == null || file.isEmpty()) {
-            throw new BadRequestException("Görsel dosyası boş olamaz.");
+            throw new BadRequestException("Image file must not be empty.");
         }
         if (file.getSize() > MAX_FILE_BYTES) {
-            throw new BadRequestException("Dosya boyutu en fazla 5 MB olabilir.");
+            throw new BadRequestException("File size must not exceed 5 MB.");
         }
 
         String contentType = file.getContentType();
         if (!StringUtils.hasText(contentType)) {
-            throw new BadRequestException("Desteklenmeyen dosya türü. Sadece JPEG, PNG ve WebP kabul edilir.");
+            throw new BadRequestException("Unsupported file type. Only JPEG, PNG, and WebP are allowed.");
         }
         String normalizedType = contentType.toLowerCase(Locale.ROOT).split(";")[0].trim();
         String extension = ALLOWED_EXTENSIONS.get(normalizedType);
         if (extension == null) {
-            throw new BadRequestException("Desteklenmeyen dosya türü: " + contentType
-                    + ". Sadece image/jpeg, image/png ve image/webp kabul edilir.");
+            throw new BadRequestException("Unsupported file type: " + contentType
+                    + ". Only image/jpeg, image/png, and image/webp are allowed.");
         }
 
         byte[] bytes;
         try {
             bytes = file.getBytes();
         } catch (IOException ex) {
-            throw new BadRequestException("Dosya okunamadı.");
+            throw new BadRequestException("Could not read uploaded file.");
         }
 
         if (bytes.length > MAX_FILE_BYTES) {
-            throw new BadRequestException("Dosya boyutu en fazla 5 MB olabilir.");
+            throw new BadRequestException("File size must not exceed 5 MB.");
         }
         if (!matchesMagicBytes(normalizedType, bytes)) {
-            throw new BadRequestException("Dosya içeriği bildirilen görsel formatıyla uyuşmuyor.");
+            throw new BadRequestException("File content does not match the declared image format.");
         }
 
         Path menuDir = resolveMenuUploadDir();
         String filename = UUID.randomUUID() + extension;
         Path target = menuDir.resolve(filename).normalize();
         if (!target.startsWith(menuDir)) {
-            throw new BadRequestException("Geçersiz dosya yolu.");
+            throw new BadRequestException("Invalid file path.");
         }
 
         try {
             Files.createDirectories(menuDir);
             Files.write(target, bytes);
         } catch (IOException ex) {
-            throw new IllegalStateException("Görsel diske kaydedilemedi: " + filename, ex);
+            throw new IllegalStateException("Could not save image to disk: " + filename, ex);
         }
 
         return MENU_URL_PREFIX + filename;
@@ -95,7 +95,7 @@ public class FileStorageService {
             try {
                 Files.deleteIfExists(target);
             } catch (IOException ex) {
-                log.warn("Eski menü görseli silinemedi: {}", target, ex);
+                log.warn("Could not delete old menu image: {}", target, ex);
             }
         }
     }

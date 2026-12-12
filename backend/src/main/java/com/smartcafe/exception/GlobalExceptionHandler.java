@@ -79,18 +79,18 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> dataIntegrity(DataIntegrityViolationException ex, HttpServletRequest req) {
         String root = ex.getMostSpecificCause().getMessage();
         log.warn("Data integrity violation on {}: {}", req.getRequestURI(), root);
-        String msg = "İşlem veri bütünlüğü kuralını ihlal ediyor.";
+        String msg = "Operation violates a data integrity constraint.";
         if (root != null && root.contains("uq_orders_one_open_cart")) {
-            msg = "Bu misafir oturumunun zaten onay/ödeme bekleyen (UNDER_REVIEW) bir siparişi var.";
+            msg = "This guest session already has an open order awaiting payment (UNDER_REVIEW).";
         } else if (root != null && root.contains("uq_payment_one_approved")) {
-            msg = "Bu sipariş için zaten onaylanmış bir ödeme var.";
+            msg = "An approved payment already exists for this order.";
         }
         return build(HttpStatus.CONFLICT, msg, req, null);
     }
 
     @ExceptionHandler({ObjectOptimisticLockingFailureException.class, PessimisticLockingFailureException.class})
     public ResponseEntity<ApiError> locking(RuntimeException ex, HttpServletRequest req) {
-        return build(HttpStatus.CONFLICT, "Kayıt eşzamanlı olarak güncellendi, lütfen tekrar deneyin.", req, null);
+        return build(HttpStatus.CONFLICT, "Record was modified concurrently. Please try again.", req, null);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -100,7 +100,7 @@ public class GlobalExceptionHandler {
                 .forEach(fe -> fields.putIfAbsent(fe.getField(), fe.getDefaultMessage()));
         ex.getBindingResult().getGlobalErrors()
                 .forEach(ge -> fields.putIfAbsent(ge.getObjectName(), ge.getDefaultMessage()));
-        return build(HttpStatus.BAD_REQUEST, "Doğrulama hatası", req, fields);
+        return build(HttpStatus.BAD_REQUEST, "Validation failed", req, fields);
     }
 
     @ExceptionHandler(HandlerMethodValidationException.class)
@@ -108,14 +108,14 @@ public class GlobalExceptionHandler {
         Map<String, Object> fields = new LinkedHashMap<>();
         ex.getAllValidationResults().forEach(r -> fields.put(r.getMethodParameter().getParameterName(),
                 r.getResolvableErrors().stream().map(e -> e.getDefaultMessage()).toList()));
-        return build(HttpStatus.BAD_REQUEST, "Doğrulama hatası", req, fields);
+        return build(HttpStatus.BAD_REQUEST, "Validation failed", req, fields);
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<ApiError> constraint(ConstraintViolationException ex, HttpServletRequest req) {
         Map<String, Object> fields = new LinkedHashMap<>();
         ex.getConstraintViolations().forEach(v -> fields.put(v.getPropertyPath().toString(), v.getMessage()));
-        return build(HttpStatus.BAD_REQUEST, "Doğrulama hatası", req, fields);
+        return build(HttpStatus.BAD_REQUEST, "Validation failed", req, fields);
     }
 
     @ExceptionHandler({HttpMessageNotReadableException.class, MissingServletRequestParameterException.class,
@@ -124,42 +124,46 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> malformed(Exception ex, HttpServletRequest req) {
         String msg;
         if (ex instanceof MissingServletRequestParameterException m) {
-            msg = "Eksik parametre: " + m.getParameterName();
+            msg = "Missing required parameter: " + m.getParameterName();
         } else if (ex instanceof MissingServletRequestPartException m) {
-            msg = "Eksik dosya alanı: " + m.getRequestPartName();
+            msg = "Missing required multipart field: " + m.getRequestPartName();
         } else if (ex instanceof MethodArgumentTypeMismatchException m) {
-            msg = "Geçersiz parametre değeri: " + m.getName();
+            msg = "Invalid value for parameter: " + m.getName();
         } else if (ex instanceof MultipartException) {
-            msg = "Geçersiz multipart isteği";
+            msg = "Invalid multipart request.";
         } else {
-            msg = "İstek gövdesi okunamadı veya hatalı JSON";
+            msg = "Malformed or unreadable JSON request body.";
         }
         return build(HttpStatus.BAD_REQUEST, msg, req, null);
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ApiError> tooLarge(MaxUploadSizeExceededException ex, HttpServletRequest req) {
-        return build(HttpStatus.BAD_REQUEST, "Dosya boyutu en fazla 5 MB olabilir.", req, null);
+        return build(HttpStatus.BAD_REQUEST, "File size must not exceed 5 MB.", req, null);
     }
 
     @ExceptionHandler(BadCredentialsException.class)
     public ResponseEntity<ApiError> badCredentials(BadCredentialsException ex, HttpServletRequest req) {
-        return build(HttpStatus.UNAUTHORIZED, "E-posta veya şifre hatalı.", req, null);
+        return build(HttpStatus.UNAUTHORIZED, "Invalid email or password.", req, null);
     }
 
     @ExceptionHandler(DisabledException.class)
     public ResponseEntity<ApiError> disabled(DisabledException ex, HttpServletRequest req) {
-        return build(HttpStatus.UNAUTHORIZED, "Hesap devre dışı.", req, null);
+        return build(HttpStatus.UNAUTHORIZED, "Account is disabled.", req, null);
     }
 
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<ApiError> authentication(AuthenticationException ex, HttpServletRequest req) {
-        return build(HttpStatus.UNAUTHORIZED, "Kimlik doğrulama başarısız.", req, null);
+        return build(HttpStatus.UNAUTHORIZED, "Authentication failed.", req, null);
     }
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiError> accessDenied(AccessDeniedException ex, HttpServletRequest req) {
-        return build(HttpStatus.FORBIDDEN, "Bu işlem için yetkiniz yok.", req, null);
+        String msg = (ex.getMessage() != null && !ex.getMessage().isBlank()
+                && !"Access Denied".equalsIgnoreCase(ex.getMessage()))
+                ? ex.getMessage()
+                : "You do not have permission to perform this action.";
+        return build(HttpStatus.FORBIDDEN, msg, req, null);
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
@@ -174,12 +178,12 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ApiError> noResource(NoResourceFoundException ex, HttpServletRequest req) {
-        return build(HttpStatus.NOT_FOUND, "Kaynak bulunamadı.", req, null);
+        return build(HttpStatus.NOT_FOUND, "Resource not found.", req, null);
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> unexpected(Exception ex, HttpServletRequest req) {
         log.error("Unexpected error on {} {}", req.getMethod(), req.getRequestURI(), ex);
-        return build(HttpStatus.INTERNAL_SERVER_ERROR, "Beklenmeyen bir sunucu hatası oluştu.", req, null);
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected server error occurred.", req, null);
     }
 }

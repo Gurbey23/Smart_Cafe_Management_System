@@ -15,7 +15,7 @@ public class PaymentDeclinedException extends RuntimeException {
     private final String reason;
 
     public PaymentDeclinedException(Integer orderId, Integer paymentId, String maskedCard, String reason) {
-        super("Ödeme reddedildi: " + reason);
+        super("Payment declined: " + reason);
         this.orderId = orderId;
         this.paymentId = paymentId;
         this.maskedCard = maskedCard;

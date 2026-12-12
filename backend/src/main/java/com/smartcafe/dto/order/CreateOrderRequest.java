@@ -12,7 +12,7 @@ public record CreateOrderRequest(
         @NotNull Integer tableId,
         @NotBlank @Size(max = 64) String guestSessionId,
         @Size(max = 40) String guestLabel,
-        @Size(max = 200, message = "customerNote en fazla 200 karakter olabilir") String customerNote,
-        @NotEmpty(message = "Sipariş en az 1 kalem içermelidir") @Size(max = 30) List<@NotNull @Valid OrderItemRequest> items
+        @Size(max = 200, message = "customerNote must be at most 200 characters") String customerNote,
+        @NotEmpty(message = "Order must contain at least 1 item") @Size(max = 30) List<@NotNull @Valid OrderItemRequest> items
 ) {
 }

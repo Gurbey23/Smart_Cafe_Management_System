@@ -524,7 +524,10 @@ class SmartCafeIntegrationTest {
                 .andExpect(jsonPath("$.status").value("UNDER_REVIEW"))
                 .andExpect(jsonPath("$.totalAmount").value(785.0))
                 .andExpect(jsonPath("$.items[0].lineTotal").value(630.0))
+                .andExpect(jsonPath("$.items[0].sizeLabel").value("Large"))
                 .andExpect(jsonPath("$.items[1].lineTotal").value(155.0))
+                .andExpect(jsonPath("$.items[1].sizeLabel").value("Double"))
+                .andExpect(jsonPath("$.remainingSeconds").value(org.hamcrest.Matchers.greaterThan(0)))
                 .andExpect(jsonPath("$.createdAt", endsWith("Z")))
                 .andExpect(jsonPath("$.expiresAt", endsWith("Z")))
                 .andReturn();
@@ -755,9 +758,11 @@ class SmartCafeIntegrationTest {
         assertThat(orderExpirationScheduler.expireOverdueOrders()).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT stock_quantity FROM menu_item WHERE item_id = ?", Integer.class, espressoId))
                 .isEqualTo(38); // 40 - 2 (served orderId)
-        mockMvc.perform(get("/api/orders/" + expOrderId))
+        mockMvc.perform(get("/api/orders/" + expOrderId)
+                        .param("guestSessionId", guestT06))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("EXPIRED"));
+                .andExpect(jsonPath("$.status").value("EXPIRED"))
+                .andExpect(jsonPath("$.remainingSeconds").value(0));
         mockMvc.perform(patch("/api/waiter/tables/" + t06Id + "/vacant")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + waiterToken))
                 .andExpect(status().isOk())
@@ -857,6 +862,202 @@ class SmartCafeIntegrationTest {
         assertThat(logs.stream().map(r -> (String) r.get("guest_session_id")).collect(Collectors.toSet()))
                 .containsExactlyInAnyOrder("ai-guest-A", "ai-guest-B");
         assertThat(logs).allMatch(r -> Boolean.TRUE.equals(r.get("allergen_checked")));
+    }
+
+    @Test
+    void mobileFeedbackFixesAreAllEnforced() throws Exception {
+        String waiterToken = login("Satasalan@smartcafe.com", "waiter123", "WAITER");
+        String baristaToken = login("Maksu@smartcafe.com", "barista123", "BARISTA");
+
+        // Enter T08 and T09 with the same guestSessionId to test tableId filter & activeOrderCount
+        String sharedGuest = "mobile-guest-xyz";
+        MvcResult enterT08 = mockMvc.perform(post("/api/tables/enter")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"qrToken\":\"QR_T08_9036\",\"guestSessionId\":\"" + sharedGuest + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hasActiveOrder").value(false))
+                .andExpect(jsonPath("$.activeOrderCount").value(0))
+                .andReturn();
+        int t08Id = objectMapper.readTree(enterT08.getResponse().getContentAsString()).get("tableId").asInt();
+
+        MvcResult enterT09 = mockMvc.perform(post("/api/tables/enter")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"qrToken\":\"QR_T09_1764\",\"guestSessionId\":\"" + sharedGuest + "\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        int t09Id = objectMapper.readTree(enterT09.getResponse().getContentAsString()).get("tableId").asInt();
+
+        Integer latteId = jdbc.queryForObject("SELECT item_id FROM menu_item WHERE name = 'Classic Latte'", Integer.class);
+        Integer espressoId = jdbc.queryForObject("SELECT item_id FROM menu_item WHERE name = 'Espresso'", Integer.class);
+        Integer cheesecakeId = jdbc.queryForObject("SELECT item_id FROM menu_item WHERE name = 'San Sebastian Cheesecake'", Integer.class);
+
+        // Order on T08 (Espresso M -> sizeLabel="Double", Cheesecake -> sizeLabel=null)
+        MvcResult ordT08 = mockMvc.perform(post("/api/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "tableId": %d,
+                                  "guestSessionId": "%s",
+                                  "items": [
+                                    {"itemId": %d, "quantity": 1, "sizeCode": "M"},
+                                    {"itemId": %d, "quantity": 1}
+                                  ]
+                                }
+                                """.formatted(t08Id, sharedGuest, espressoId, cheesecakeId)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.remainingSeconds").value(org.hamcrest.Matchers.greaterThan(0)))
+                .andExpect(jsonPath("$.items[0].sizeLabel").value("Double"))
+                .andExpect(jsonPath("$.items[1].sizeLabel").value(org.hamcrest.Matchers.nullValue()))
+                .andReturn();
+        int ordT08Id = objectMapper.readTree(ordT08.getResponse().getContentAsString()).get("orderId").asInt();
+
+        // Fix 1 (IDOR): GET /api/orders/{id} without guestSessionId -> 400, wrong guestSessionId -> 403, matching -> 200, Staff JWT -> 200
+        MvcResult missingRes = mockMvc.perform(get("/api/orders/" + ordT08Id))
+                .andExpect(status().isBadRequest())
+                .andReturn();
+        assertNoTurkishChars(missingRes.getResponse().getContentAsString());
+
+        MvcResult wrongRes = mockMvc.perform(get("/api/orders/" + ordT08Id)
+                        .param("guestSessionId", "other-guest"))
+                .andExpect(status().isForbidden())
+                .andReturn();
+        assertNoTurkishChars(wrongRes.getResponse().getContentAsString());
+
+        mockMvc.perform(get("/api/orders/" + ordT08Id)
+                        .param("guestSessionId", sharedGuest))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.orderId").value(ordT08Id))
+                .andExpect(jsonPath("$.items[0].sizeLabel").value("Double"));
+
+        mockMvc.perform(get("/api/orders/" + ordT08Id)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + waiterToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.orderId").value(ordT08Id));
+
+        // Fix 2: activeOrderCount=1 on T08, and 2 after second guest orders on T08
+        mockMvc.perform(get("/api/tables/" + t08Id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hasActiveOrder").value(true))
+                .andExpect(jsonPath("$.activeOrderCount").value(1));
+
+        MvcResult secondGuestOrd = mockMvc.perform(post("/api/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tableId":%d,"guestSessionId":"other-guest-on-t08","items":[{"itemId":%d,"quantity":1,"sizeCode":"M"}]}
+                                """.formatted(t08Id, latteId)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.items[0].sizeLabel").value("Medium"))
+                .andReturn();
+        int secondGuestOrdId = objectMapper.readTree(secondGuestOrd.getResponse().getContentAsString()).get("orderId").asInt();
+
+        mockMvc.perform(get("/api/tables/map"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.tableId == " + t08Id + ")].hasActiveOrder", hasItem(true)))
+                .andExpect(jsonPath("$[?(@.tableId == " + t08Id + ")].activeOrderCount", hasItem(2)));
+
+        // Fix 3: Table with waiterAlertSent = true appears in /api/waiter/alerts, then clears immediately on payment approval
+        jdbc.update("UPDATE cafe_table SET waiter_alert_sent = TRUE WHERE table_id = ?", t08Id);
+        mockMvc.perform(get("/api/waiter/alerts")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + waiterToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.tableId == " + t08Id + ")].activeOrderCount", hasItem(2)));
+
+        mockMvc.perform(post("/api/payments/simulate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"orderId":%d,"guestSessionId":"%s","cardHolderName":"Guest","cardNumber":"4242424242424242","expiry":"12/29","cvv":"123"}
+                                """.formatted(ordT08Id, sharedGuest)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.orderStatus").value("PAID"))
+                .andExpect(jsonPath("$.items[0].sizeLabel").value("Double"));
+
+        mockMvc.perform(get("/api/tables/" + t08Id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.waiterAlertSent").value(false))
+                .andExpect(jsonPath("$.sessionExpiresAt").doesNotExist());
+        mockMvc.perform(get("/api/waiter/alerts")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + waiterToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].tableId", not(hasItem(t08Id))));
+
+        // Fix 5: Paid order has remainingSeconds == 0
+        mockMvc.perform(get("/api/orders/" + ordT08Id)
+                        .param("guestSessionId", sharedGuest))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.remainingSeconds").value(0));
+
+        // Fix 6: Same guest places order on T09; GET /api/orders?guestSessionId=...&tableId=... isolates by tableId
+        MvcResult ordT09 = mockMvc.perform(post("/api/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tableId":%d,"guestSessionId":"%s","items":[{"itemId":%d,"quantity":1,"sizeCode":"S"}]}
+                                """.formatted(t09Id, sharedGuest, espressoId)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        int ordT09Id = objectMapper.readTree(ordT09.getResponse().getContentAsString()).get("orderId").asInt();
+
+        mockMvc.perform(get("/api/orders").param("guestSessionId", sharedGuest))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+        mockMvc.perform(get("/api/orders")
+                        .param("guestSessionId", sharedGuest)
+                        .param("tableId", String.valueOf(t08Id)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].orderId").value(ordT08Id));
+        mockMvc.perform(get("/api/orders")
+                        .param("guestSessionId", sharedGuest)
+                        .param("tableId", String.valueOf(t09Id)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].orderId").value(ordT09Id));
+
+        // Finish both T08 orders -> activeOrderCount becomes 0 and vacant succeeds
+        mockMvc.perform(post("/api/orders/" + secondGuestOrdId + "/cancel")
+                        .param("guestSessionId", "other-guest-on-t08"))
+                .andExpect(status().isOk());
+        mockMvc.perform(patch("/api/barista/orders/" + ordT08Id + "/status")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + baristaToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"PREPARING\"}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(patch("/api/barista/orders/" + ordT08Id + "/status")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + baristaToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"READY\"}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(patch("/api/waiter/orders/" + ordT08Id + "/serve")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + waiterToken))
+                .andExpect(status().isOk());
+        mockMvc.perform(patch("/api/waiter/tables/" + t08Id + "/vacant")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + waiterToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hasActiveOrder").value(false))
+                .andExpect(jsonPath("$.activeOrderCount").value(0));
+
+        // Fix 7: Verify English error messages across 401/402/404/409
+        MvcResult unauth = mockMvc.perform(get("/api/admin/summary/daily")).andExpect(status().isUnauthorized()).andReturn();
+        MvcResult notFound = mockMvc.perform(post("/api/tables/enter")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"qrToken\":\"QR_UNKNOWN\"}")).andExpect(status().isNotFound()).andReturn();
+        MvcResult declined = mockMvc.perform(post("/api/payments/simulate")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"orderId":%d,"guestSessionId":"%s","cardHolderName":"T","cardNumber":"%s","expiry":"12/29","cvv":"123"}
+                        """.formatted(ordT09Id, sharedGuest, validLuhnEndingIn0000())))
+                .andExpect(status().isPaymentRequired()).andReturn();
+        MvcResult conflict = mockMvc.perform(patch("/api/waiter/tables/" + t09Id + "/vacant")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + waiterToken))
+                .andExpect(status().isConflict()).andReturn();
+
+        assertNoTurkishChars(unauth.getResponse().getContentAsString());
+        assertNoTurkishChars(notFound.getResponse().getContentAsString());
+        assertNoTurkishChars(declined.getResponse().getContentAsString());
+        assertNoTurkishChars(conflict.getResponse().getContentAsString());
+    }
+
+    private static void assertNoTurkishChars(String text) {
+        assertThat(text).doesNotMatch(".*[çğıöşüÇĞİÖŞÜ].*");
     }
 
     private String login(String email, String password, String expectedRole) throws Exception {

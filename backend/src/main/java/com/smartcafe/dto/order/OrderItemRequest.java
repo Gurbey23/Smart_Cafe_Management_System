@@ -13,7 +13,7 @@ public record OrderItemRequest(
         @NotNull Integer itemId,
         @NotNull @Min(1) @Max(20) Integer quantity,
         @Schema(description = "S / M / L. Defaults to the item's default size when omitted.")
-        @Pattern(regexp = "[SMLsml]", message = "sizeCode S, M veya L olmalıdır") String sizeCode,
+        @Pattern(regexp = "[SMLsml]", message = "sizeCode must be S, M, or L") String sizeCode,
         List<@NotNull Integer> addOnIds,
         List<@NotBlank String> removedIngredients
 ) {

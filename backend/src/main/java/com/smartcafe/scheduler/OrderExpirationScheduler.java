@@ -35,11 +35,11 @@ public class OrderExpirationScheduler {
                     expiredCount++;
                 }
             } catch (Exception ex) {
-                log.error("Sipariş süre aşımı işlenemedi: orderId={}", orderId, ex);
+                log.error("Failed to expire overdue order: orderId={}", orderId, ex);
             }
         }
         if (expiredCount > 0) {
-            log.info("{} adet süresi dolmuş sipariş EXPIRED yapıldı ve stoklar iade edildi.", expiredCount);
+            log.info("Expired {} overdue order(s) and restored item stock.", expiredCount);
         }
         return expiredCount;
     }

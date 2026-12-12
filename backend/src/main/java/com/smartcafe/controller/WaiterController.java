@@ -28,13 +28,13 @@ public class WaiterController {
     private final TableTrackingService tableTrackingService;
 
     @GetMapping("/orders/ready")
-    @Operation(summary = "Teslime hazır (READY) siparişleri masa numarasına göre getir")
+    @Operation(summary = "List READY orders ordered by table number")
     public ResponseEntity<List<OrderResponse>> getReadyOrders() {
         return ResponseEntity.ok(orderService.getWaiterReadyOrders());
     }
 
     @PatchMapping("/orders/{id}/serve")
-    @Operation(summary = "READY durumundaki siparişi SERVED yap")
+    @Operation(summary = "Mark a READY order as SERVED")
     public ResponseEntity<OrderResponse> serveOrder(
             @PathVariable Integer id,
             @AuthenticationPrincipal StaffUserPrincipal principal) {
@@ -42,13 +42,13 @@ public class WaiterController {
     }
 
     @GetMapping("/alerts")
-    @Operation(summary = "Oturum süresi dolup uyarı düşen masaları getir")
+    @Operation(summary = "List occupied tables with expired session alerts")
     public ResponseEntity<List<TableResponse>> getAlerts() {
         return ResponseEntity.ok(tableTrackingService.getWaiterAlertTables());
     }
 
     @PatchMapping("/tables/{tableId}/vacant")
-    @Operation(summary = "Aktif siparişi olmayan masayı VACANT yap")
+    @Operation(summary = "Mark a table VACANT when no active or unpaid orders exist")
     public ResponseEntity<TableResponse> markVacant(@PathVariable Integer tableId) {
         return ResponseEntity.ok(tableTrackingService.markTableVacant(tableId));
     }

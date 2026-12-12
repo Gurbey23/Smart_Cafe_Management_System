@@ -35,7 +35,7 @@ public class TableSessionAlertScheduler {
             table.setUpdatedAt(now);
         }
         if (!expiredTables.isEmpty()) {
-            log.info("{} adet masa için garson süre uyarısı (waiter_alert_sent=true) oluşturuldu.",
+            log.info("Flagged {} table(s) with waiter timeout alert (waiter_alert_sent=true).",
                     expiredTables.size());
         }
         return expiredTables.size();

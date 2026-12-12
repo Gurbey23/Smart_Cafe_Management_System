@@ -19,6 +19,8 @@ public record TableResponse(
         Long remainingSeconds,
         Boolean sessionExtended,
         Boolean waiterAlertSent,
+        boolean hasActiveOrder,
+        int activeOrderCount,
         Instant updatedAt,
         /* only set for the guest who entered the table */
         String guestSessionId,
@@ -28,19 +30,20 @@ public record TableResponse(
         Instant qrRotatedAt
 ) {
 
-    public static TableResponse publicView(CafeTable t, Instant now) {
-        return of(t, now, null, false);
+    public static TableResponse publicView(CafeTable t, Instant now, int activeOrderCount) {
+        return of(t, now, null, activeOrderCount, false);
     }
 
-    public static TableResponse guestView(CafeTable t, Instant now, String guestSessionId) {
-        return of(t, now, guestSessionId, false);
+    public static TableResponse guestView(CafeTable t, Instant now, String guestSessionId, int activeOrderCount) {
+        return of(t, now, guestSessionId, activeOrderCount, false);
     }
 
-    public static TableResponse adminView(CafeTable t, Instant now) {
-        return of(t, now, null, true);
+    public static TableResponse adminView(CafeTable t, Instant now, int activeOrderCount) {
+        return of(t, now, null, activeOrderCount, true);
     }
 
-    private static TableResponse of(CafeTable t, Instant now, String guestSessionId, boolean admin) {
+    private static TableResponse of(CafeTable t, Instant now, String guestSessionId,
+                                    int activeOrderCount, boolean admin) {
         Long remaining = t.getSessionExpiresAt() == null ? null
                 : Math.max(0L, Duration.between(now, t.getSessionExpiresAt()).getSeconds());
         return new TableResponse(
@@ -54,6 +57,8 @@ public record TableResponse(
                 remaining,
                 t.isSessionExtended(),
                 t.isWaiterAlertSent(),
+                activeOrderCount > 0,
+                activeOrderCount,
                 t.getUpdatedAt(),
                 guestSessionId,
                 admin ? t.getQrToken() : null,

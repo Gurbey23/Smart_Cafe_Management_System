@@ -26,25 +26,25 @@ public class TableController {
     private final TableTrackingService tableTrackingService;
 
     @PostMapping("/enter")
-    @Operation(summary = "QR token veya 4 haneli kod ile masaya giriş yap / mevcut oturuma katıl")
+    @Operation(summary = "Enter a table by QR token or 4-digit fallback code, or join its active session")
     public ResponseEntity<TableResponse> enterTable(@Valid @RequestBody TableEnterRequest request) {
         return ResponseEntity.ok(tableTrackingService.enterTable(request));
     }
 
     @PostMapping("/{tableId}/extend")
-    @Operation(summary = "Masa oturum süresini bir defaya mahsus +3 dakika uzat")
+    @Operation(summary = "Extend active table session once by +3 minutes")
     public ResponseEntity<TableResponse> extendSession(@PathVariable Integer tableId) {
         return ResponseEntity.ok(tableTrackingService.extendSession(tableId));
     }
 
     @GetMapping("/map")
-    @Operation(summary = "Tüm aktif masaların anlık durum haritası")
+    @Operation(summary = "Live status map of all active tables")
     public ResponseEntity<List<TableResponse>> getTableMap() {
         return ResponseEntity.ok(tableTrackingService.getPublicTableMap());
     }
 
     @GetMapping("/{tableId}")
-    @Operation(summary = "Tek masa durum bilgisi")
+    @Operation(summary = "Get single table status")
     public ResponseEntity<TableResponse> getTable(@PathVariable Integer tableId) {
         return ResponseEntity.ok(tableTrackingService.getTableById(tableId));
     }

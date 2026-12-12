@@ -22,7 +22,7 @@ public class PaymentController {
     private final PaymentService paymentService;
 
     @PostMapping("/simulate")
-    @Operation(summary = "Simüle kart ödemesi (Luhn, SKT, CVV; sonu 0000 ise 402 döner)")
+    @Operation(summary = "Simulate card payment (Luhn, MM/YY, CVV; cards ending in 0000 return 402)")
     public ResponseEntity<PaymentReceiptResponse> simulatePayment(@Valid @RequestBody SimulatePaymentRequest request) {
         return ResponseEntity.ok(paymentService.simulatePayment(request));
     }

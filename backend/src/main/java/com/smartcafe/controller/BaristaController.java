@@ -28,13 +28,13 @@ public class BaristaController {
     private final OrderService orderService;
 
     @GetMapping("/orders")
-    @Operation(summary = "PAID ve PREPARING siparişleri FIFO sırasıyla listele")
+    @Operation(summary = "List PAID and PREPARING orders in FIFO order")
     public ResponseEntity<List<OrderResponse>> getQueue() {
         return ResponseEntity.ok(orderService.getBaristaQueue());
     }
 
     @PatchMapping("/orders/{id}/status")
-    @Operation(summary = "Sipariş durumunu PAID -> PREPARING veya PREPARING -> READY olarak güncelle")
+    @Operation(summary = "Transition order status from PAID -> PREPARING or PREPARING -> READY")
     public ResponseEntity<OrderResponse> updateStatus(
             @PathVariable Integer id,
             @Valid @RequestBody UpdateOrderStatusRequest request,

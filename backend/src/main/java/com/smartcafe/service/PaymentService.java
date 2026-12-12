@@ -41,25 +41,25 @@ public class PaymentService {
     @Transactional(noRollbackFor = PaymentDeclinedException.class)
     public PaymentReceiptResponse simulatePayment(SimulatePaymentRequest request) {
         Order order = orderRepository.findByIdForUpdate(request.orderId())
-                .orElseThrow(() -> new ResourceNotFoundException("Sipariş bulunamadı: " + request.orderId()));
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + request.orderId()));
 
         if (!order.getGuestSessionId().equals(request.guestSessionId().trim())) {
-            throw new AccessDeniedException("Bu sipariş için ödeme yapma yetkiniz yok.");
+            throw new AccessDeniedException("You do not have permission to pay for this order.");
         }
 
         Instant now = clock.instant();
         if (order.getStatus() != OrderStatus.UNDER_REVIEW) {
-            throw new ConflictException("Sadece UNDER_REVIEW durumundaki siparişler ödenebilir. Mevcut durum: "
+            throw new ConflictException("Only UNDER_REVIEW orders can be paid. Current status: "
                     + order.getStatus());
         }
         if (order.getExpiresAt().isBefore(now)) {
-            throw new ConflictException("Sipariş ödeme süresi dolmuştur.");
+            throw new ConflictException("Order payment window has expired.");
         }
 
         String digits = request.cardNumber().replaceAll("[\\s-]+", "");
         String maskedCard = maskCard(digits);
 
-        String declineReason = validateCard(digits, request.expiry().trim(), request.cvv().trim(), now);
+        String declineReason = validateCard(digits, request.expiry().trim(), request.cvv().trim());
         if (declineReason != null) {
             Payment declined = new Payment();
             declined.setOrder(order);
@@ -84,10 +84,11 @@ public class PaymentService {
         order.setStatus(OrderStatus.PAID);
         order.setPaidAt(now);
 
-        // 3. Stop shared table session timer
+        // 3. Stop shared table session timer and clear any pending waiter timeout alert
         CafeTable table = cafeTableRepository.findByIdForUpdate(order.getTable().getTableId())
-                .orElseThrow(() -> new ResourceNotFoundException("Masa bulunamadı."));
+                .orElseThrow(() -> new ResourceNotFoundException("Table not found."));
         table.setSessionExpiresAt(null);
+        table.setWaiterAlertSent(false);
         table.setUpdatedAt(now);
 
         List<OrderResponse.Item> items = order.getItems().stream()
@@ -110,29 +111,29 @@ public class PaymentService {
                 items);
     }
 
-    private String validateCard(String digits, String expiry, String cvv, Instant now) {
+    private String validateCard(String digits, String expiry, String cvv) {
         if (!SIXTEEN_DIGITS.matcher(digits).matches()) {
-            return "Kart numarası 16 haneli olmalıdır.";
+            return "Card number must be 16 digits.";
         }
         if (!isValidLuhn(digits)) {
-            return "Geçersiz kart numarası (Luhn doğrulaması başarısız).";
+            return "Invalid card number (Luhn check failed).";
         }
         Matcher expiryMatcher = EXPIRY_PATTERN.matcher(expiry);
         if (!expiryMatcher.matches()) {
-            return "Son kullanma tarihi AA/YY formatında olmalıdır.";
+            return "Expiration date must be in MM/YY format.";
         }
         int month = Integer.parseInt(expiryMatcher.group(1));
         int year = 2000 + Integer.parseInt(expiryMatcher.group(2));
         YearMonth cardYm = YearMonth.of(year, month);
         YearMonth currentYm = YearMonth.now(clock.withZone(java.time.ZoneOffset.UTC));
         if (cardYm.isBefore(currentYm)) {
-            return "Kartın son kullanma tarihi geçmiş.";
+            return "Card has expired.";
         }
         if (!CVV_PATTERN.matcher(cvv).matches()) {
-            return "CVV 3 haneli olmalıdır.";
+            return "CVV must be 3 digits.";
         }
         if (digits.endsWith("0000")) {
-            return "Kart banka tarafından reddedildi.";
+            return "Card was declined by the issuing bank.";
         }
         return null;
     }

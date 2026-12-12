@@ -4,6 +4,7 @@ import com.smartcafe.dto.payment.PaymentReceiptResponse;
 import com.smartcafe.dto.payment.SimulatePaymentRequest;
 import com.smartcafe.entity.CafeTable;
 import com.smartcafe.entity.MenuItem;
+import com.smartcafe.entity.MenuItemSize;
 import com.smartcafe.entity.Order;
 import com.smartcafe.entity.OrderItem;
 import com.smartcafe.entity.Payment;
@@ -59,11 +60,18 @@ class PaymentServiceTest {
         table.setTableNumber("T01");
         table.setStatus(TableStatus.OCCUPIED);
         table.setSessionExpiresAt(NOW.plusSeconds(300));
+        table.setWaiterAlertSent(true);
 
         MenuItem latte = new MenuItem();
         latte.setItemId(2);
         latte.setName("Classic Latte");
         latte.setCategory("Hot Coffee");
+
+        MenuItemSize medium = new MenuItemSize();
+        medium.setMenuItem(latte);
+        medium.setSizeCode("M");
+        medium.setSizeLabel("Medium");
+        latte.setSizes(java.util.List.of(medium));
 
         OrderItem oi = new OrderItem();
         oi.setOrderItemId(10);
@@ -111,7 +119,7 @@ class PaymentServiceTest {
 
         assertThatThrownBy(() -> paymentService.simulatePayment(req))
                 .isInstanceOf(PaymentDeclinedException.class)
-                .hasMessageContaining("reddedildi");
+                .hasMessageContaining("declined");
 
         assertThat(order.getStatus()).isEqualTo(OrderStatus.UNDER_REVIEW);
 
@@ -159,9 +167,11 @@ class PaymentServiceTest {
         assertThat(receipt.maskedCard()).isEqualTo("**** **** **** 4242");
         assertThat(receipt.orderStatus()).isEqualTo(OrderStatus.PAID);
         assertThat(receipt.paidAt()).isEqualTo(NOW);
+        assertThat(receipt.items().get(0).sizeLabel()).isEqualTo("Medium");
         assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
         assertThat(order.getPaidAt()).isEqualTo(NOW);
         assertThat(table.getSessionExpiresAt()).isNull();
+        assertThat(table.isWaiterAlertSent()).isFalse();
     }
 
     @Test

@@ -22,7 +22,7 @@ public class AuthController {
     private final AuthService authService;
 
     @PostMapping("/login")
-    @Operation(summary = "Personel girişi (Manager / Barista / Waiter JWT üretir)")
+    @Operation(summary = "Staff login (issues JWT for Manager / Barista / Waiter)")
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
         return ResponseEntity.ok(authService.login(request));
     }

@@ -31,7 +31,7 @@ public class AuthService {
                 new UsernamePasswordAuthenticationToken(email, request.password()));
 
         StaffUser user = staffUserRepository.findByEmailIgnoreCase(email)
-                .orElseThrow(() -> new BadCredentialsException("E-posta veya şifre hatalı."));
+                .orElseThrow(() -> new BadCredentialsException("Invalid email or password."));
 
         Instant now = clock.instant();
         String token = jwtTokenProvider.generateToken(user, now);

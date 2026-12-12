@@ -33,7 +33,7 @@ public class AiAssistantService {
     @Transactional
     public AiRecommendResponse recommend(AiRecommendRequest request) {
         CafeTable table = cafeTableRepository.findById(request.tableId())
-                .orElseThrow(() -> new ResourceNotFoundException("Masa bulunamadı: " + request.tableId()));
+                .orElseThrow(() -> new ResourceNotFoundException("Table not found: " + request.tableId()));
 
         List<String> normalizedAllergens = allergenSafetyFilter.normalizeAllergens(request.selectedAllergens());
         List<MenuItem> safeItems = allergenSafetyFilter.filterSafeOrderableItems(normalizedAllergens);
@@ -85,7 +85,7 @@ public class AiAssistantService {
     @Transactional(readOnly = true)
     public List<AiChatHistoryItem> getHistory(Integer tableId, String guestSessionId) {
         if (!cafeTableRepository.existsById(tableId)) {
-            throw new ResourceNotFoundException("Masa bulunamadı: " + tableId);
+            throw new ResourceNotFoundException("Table not found: " + tableId);
         }
         return aiChatLogRepository
                 .findByTableTableIdAndGuestSessionIdOrderByCreatedAtAscLogIdAsc(tableId, guestSessionId.trim())

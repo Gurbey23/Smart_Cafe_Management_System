@@ -19,6 +19,11 @@ public interface OrderRepository extends JpaRepository<Order, Integer> {
 
     boolean existsByTableTableIdAndStatusIn(Integer tableId, Collection<OrderStatus> statuses);
 
+    int countByTableTableIdAndStatusIn(Integer tableId, Collection<OrderStatus> statuses);
+
+    @Query("select o.table.tableId, count(o) from Order o where o.status in :statuses group by o.table.tableId")
+    List<Object[]> countActiveOrdersGroupedByTable(@Param("statuses") Collection<OrderStatus> statuses);
+
     boolean existsByGuestSessionIdAndStatus(String guestSessionId, OrderStatus status);
 
     boolean existsByOrderCode(String orderCode);
@@ -38,6 +43,9 @@ public interface OrderRepository extends JpaRepository<Order, Integer> {
 
     @EntityGraph(attributePaths = {"table"})
     List<Order> findByGuestSessionIdOrderByCreatedAtDesc(String guestSessionId);
+
+    @EntityGraph(attributePaths = {"table"})
+    List<Order> findByGuestSessionIdAndTableTableIdOrderByCreatedAtDesc(String guestSessionId, Integer tableId);
 
     @Query("select o.orderId from Order o where o.status = :status and o.expiresAt < :now order by o.orderId")
     List<Integer> findIdsByStatusAndExpiresAtBefore(@Param("status") OrderStatus status, @Param("now") Instant now);

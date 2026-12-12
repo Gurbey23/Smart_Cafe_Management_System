@@ -25,7 +25,7 @@ public class MenuController {
     private final MenuService menuService;
 
     @GetMapping
-    @Operation(summary = "Menüyü kategori ve alerjen hariç tutma filtreleriyle getir")
+    @Operation(summary = "Get menu items with optional category and allergen exclusion filters")
     public ResponseEntity<List<MenuItemResponse>> getMenu(
             @RequestParam(required = false) String category,
             @RequestParam(required = false) List<String> excludeAllergens) {
@@ -33,25 +33,25 @@ public class MenuController {
     }
 
     @GetMapping("/{id}")
-    @Operation(summary = "Tek ürün detayı")
+    @Operation(summary = "Get menu item details")
     public ResponseEntity<MenuItemResponse> getMenuItem(@PathVariable Integer id) {
         return ResponseEntity.ok(menuService.getMenuItem(id));
     }
 
     @GetMapping("/categories")
-    @Operation(summary = "Menü kategorilerini listele")
+    @Operation(summary = "List menu categories")
     public ResponseEntity<List<String>> getCategories() {
         return ResponseEntity.ok(menuService.getCategories());
     }
 
     @GetMapping("/allergens")
-    @Operation(summary = "Tanımlı alerjenleri listele")
+    @Operation(summary = "List defined allergens")
     public ResponseEntity<List<AllergenDto>> getAllergens() {
         return ResponseEntity.ok(menuService.getAllAllergens());
     }
 
     @GetMapping("/add-ons")
-    @Operation(summary = "Ekstra seçenekleri listele")
+    @Operation(summary = "List menu add-ons")
     public ResponseEntity<List<MenuAddOnDto>> getAddOns() {
         return ResponseEntity.ok(menuService.getAllAddOns());
     }

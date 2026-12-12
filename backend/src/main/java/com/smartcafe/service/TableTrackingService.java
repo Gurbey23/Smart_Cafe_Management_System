@@ -20,14 +20,16 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class TableTrackingService {
 
-    private static final List<OrderStatus> BLOCKING_ORDER_STATUSES = List.of(
+    private static final List<OrderStatus> ACTIVE_ORDER_STATUSES = List.of(
             OrderStatus.UNDER_REVIEW,
             OrderStatus.PAID,
             OrderStatus.PREPARING,
@@ -44,7 +46,7 @@ public class TableTrackingService {
         boolean hasQr = StringUtils.hasText(request.qrToken());
         boolean hasCode = StringUtils.hasText(request.fallbackCode());
         if (!hasQr && !hasCode) {
-            throw new BadRequestException("qrToken veya 4 haneli fallbackCode zorunludur.");
+            throw new BadRequestException("Either qrToken or 4-digit fallbackCode is required.");
         }
 
         CafeTable lookup = hasQr
@@ -52,13 +54,13 @@ public class TableTrackingService {
                 : cafeTableRepository.findByFallbackCode(request.fallbackCode().trim()).orElse(null);
 
         if (lookup == null || !lookup.isActive()) {
-            throw new ResourceNotFoundException("Masa bulunamadı veya aktif değil.");
+            throw new ResourceNotFoundException("Table not found or inactive.");
         }
 
         CafeTable table = cafeTableRepository.findByIdForUpdate(lookup.getTableId())
-                .orElseThrow(() -> new ResourceNotFoundException("Masa bulunamadı."));
+                .orElseThrow(() -> new ResourceNotFoundException("Table not found."));
         if (!table.isActive()) {
-            throw new ResourceNotFoundException("Masa bulunamadı veya aktif değil.");
+            throw new ResourceNotFoundException("Table not found or inactive.");
         }
 
         Instant now = clock.instant();
@@ -75,22 +77,23 @@ public class TableTrackingService {
         } else if (table.getStatus() == TableStatus.OCCUPIED) {
             // Multi-guest support: attach to existing session, NEVER reset timer or waiterAlertSent.
         } else {
-            throw new ConflictException("Bu masa şu anda rezerve edilmiş durumda.");
+            throw new ConflictException("This table is currently reserved.");
         }
 
-        return TableResponse.guestView(table, now, guestSessionId);
+        int activeOrders = countActiveOrders(table.getTableId());
+        return TableResponse.guestView(table, now, guestSessionId, activeOrders);
     }
 
     @Transactional
     public TableResponse extendSession(Integer tableId) {
         CafeTable table = cafeTableRepository.findByIdForUpdate(tableId)
-                .orElseThrow(() -> new ResourceNotFoundException("Masa bulunamadı: " + tableId));
+                .orElseThrow(() -> new ResourceNotFoundException("Table not found: " + tableId));
 
         if (table.getStatus() != TableStatus.OCCUPIED || table.getSessionExpiresAt() == null) {
-            throw new ConflictException("Uzatılacak aktif bir masa oturumu yok.");
+            throw new ConflictException("No active table session to extend.");
         }
         if (table.isSessionExtended()) {
-            throw new ConflictException("Masa oturum süresi en fazla 1 kez uzatılabilir.");
+            throw new ConflictException("Table session can only be extended once.");
         }
 
         Instant now = clock.instant();
@@ -99,16 +102,16 @@ public class TableTrackingService {
         table.setSessionExtended(true);
         table.setUpdatedAt(now);
 
-        return TableResponse.publicView(table, now);
+        return TableResponse.publicView(table, now, countActiveOrders(tableId));
     }
 
     @Transactional
     public TableResponse markTableVacant(Integer tableId) {
         CafeTable table = cafeTableRepository.findByIdForUpdate(tableId)
-                .orElseThrow(() -> new ResourceNotFoundException("Masa bulunamadı: " + tableId));
+                .orElseThrow(() -> new ResourceNotFoundException("Table not found: " + tableId));
 
-        if (orderRepository.existsByTableTableIdAndStatusIn(tableId, BLOCKING_ORDER_STATUSES)) {
-            throw new ConflictException("Masada aktif veya ödeme bekleyen sipariş varken masa boşaltılamaz.");
+        if (orderRepository.existsByTableTableIdAndStatusIn(tableId, ACTIVE_ORDER_STATUSES)) {
+            throw new ConflictException("Cannot mark table vacant while active or unpaid orders exist.");
         }
 
         Instant now = clock.instant();
@@ -118,13 +121,13 @@ public class TableTrackingService {
         table.setWaiterAlertSent(false);
         table.setUpdatedAt(now);
 
-        return TableResponse.publicView(table, now);
+        return TableResponse.publicView(table, now, 0);
     }
 
     @Transactional
     public TableResponse rotateQr(Integer tableId) {
         CafeTable table = cafeTableRepository.findByIdForUpdate(tableId)
-                .orElseThrow(() -> new ResourceNotFoundException("Masa bulunamadı: " + tableId));
+                .orElseThrow(() -> new ResourceNotFoundException("Table not found: " + tableId));
 
         String newCode;
         String newToken;
@@ -141,38 +144,55 @@ public class TableTrackingService {
         table.setQrRotatedAt(now);
         table.setUpdatedAt(now);
 
-        return TableResponse.adminView(table, now);
+        return TableResponse.adminView(table, now, countActiveOrders(tableId));
     }
 
     @Transactional(readOnly = true)
     public List<TableResponse> getPublicTableMap() {
         Instant now = clock.instant();
+        Map<Integer, Integer> activeCounts = loadActiveOrderCountsByTableId();
         return cafeTableRepository.findByActiveTrueOrderByTableNumberAsc().stream()
-                .map(t -> TableResponse.publicView(t, now))
+                .map(t -> TableResponse.publicView(t, now, activeCounts.getOrDefault(t.getTableId(), 0)))
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public TableResponse getTableById(Integer tableId) {
         CafeTable table = cafeTableRepository.findById(tableId)
-                .orElseThrow(() -> new ResourceNotFoundException("Masa bulunamadı: " + tableId));
-        return TableResponse.publicView(table, clock.instant());
+                .orElseThrow(() -> new ResourceNotFoundException("Table not found: " + tableId));
+        return TableResponse.publicView(table, clock.instant(), countActiveOrders(tableId));
     }
 
     @Transactional(readOnly = true)
     public List<TableResponse> getAdminTables() {
         Instant now = clock.instant();
+        Map<Integer, Integer> activeCounts = loadActiveOrderCountsByTableId();
         return cafeTableRepository.findAllByOrderByTableNumberAsc().stream()
-                .map(t -> TableResponse.adminView(t, now))
+                .map(t -> TableResponse.adminView(t, now, activeCounts.getOrDefault(t.getTableId(), 0)))
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public List<TableResponse> getWaiterAlertTables() {
         Instant now = clock.instant();
+        Map<Integer, Integer> activeCounts = loadActiveOrderCountsByTableId();
         return cafeTableRepository.findByStatusAndWaiterAlertSentTrueOrderByTableNumberAsc(TableStatus.OCCUPIED)
                 .stream()
-                .map(t -> TableResponse.publicView(t, now))
+                .map(t -> TableResponse.publicView(t, now, activeCounts.getOrDefault(t.getTableId(), 0)))
                 .toList();
+    }
+
+    private int countActiveOrders(Integer tableId) {
+        return orderRepository.countByTableTableIdAndStatusIn(tableId, ACTIVE_ORDER_STATUSES);
+    }
+
+    private Map<Integer, Integer> loadActiveOrderCountsByTableId() {
+        Map<Integer, Integer> counts = new HashMap<>();
+        for (Object[] row : orderRepository.countActiveOrdersGroupedByTable(ACTIVE_ORDER_STATUSES)) {
+            Integer tableId = (Integer) row[0];
+            int count = ((Number) row[1]).intValue();
+            counts.put(tableId, count);
+        }
+        return counts;
     }
 }

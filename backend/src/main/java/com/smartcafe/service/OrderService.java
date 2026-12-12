@@ -61,16 +61,16 @@ public class OrderService {
         String guestSessionId = request.guestSessionId().trim();
 
         CafeTable table = cafeTableRepository.findById(request.tableId())
-                .orElseThrow(() -> new ResourceNotFoundException("Masa bulunamadı: " + request.tableId()));
+                .orElseThrow(() -> new ResourceNotFoundException("Table not found: " + request.tableId()));
         if (!table.isActive()) {
-            throw new ResourceNotFoundException("Masa aktif değil: " + request.tableId());
+            throw new ResourceNotFoundException("Table is not active: " + request.tableId());
         }
         if (table.getStatus() == TableStatus.RESERVED) {
-            throw new ConflictException("Rezerve masaya sipariş verilemez.");
+            throw new ConflictException("Cannot place an order on a reserved table.");
         }
 
         if (orderRepository.existsByGuestSessionIdAndStatus(guestSessionId, OrderStatus.UNDER_REVIEW)) {
-            throw new ConflictException("Bu misafir oturumunun zaten ödeme bekleyen (UNDER_REVIEW) bir siparişi var.");
+            throw new ConflictException("This guest session already has an open order awaiting payment (UNDER_REVIEW).");
         }
 
         // Aggregate requested quantities per itemId in deterministic sorted order to avoid DB deadlocks.
@@ -87,11 +87,11 @@ public class OrderService {
             int totalQty = entry.getValue();
             MenuItem menuItem = menuItemsById.get(itemId);
             if (menuItem == null) {
-                throw new ResourceNotFoundException("Menü ürünü bulunamadı: " + itemId);
+                throw new ResourceNotFoundException("Menu item not found: " + itemId);
             }
             int updated = menuItemRepository.decrementStock(itemId, totalQty);
             if (updated == 0) {
-                throw new ConflictException("Ürün stokta yok veya satışa kapalı: " + menuItem.getName());
+                throw new ConflictException("Item is out of stock or unavailable: " + menuItem.getName());
             }
         }
 
@@ -117,27 +117,27 @@ public class OrderService {
         order.setTotalAmount(totalAmount);
 
         Order saved = orderRepository.saveAndFlush(order);
-        return OrderResponse.from(saved);
+        return OrderResponse.from(saved, now);
     }
 
     @Transactional
     public OrderResponse cancelOrder(Integer orderId, String guestSessionId) {
         if (!StringUtils.hasText(guestSessionId)) {
-            throw new BadRequestException("guestSessionId zorunludur.");
+            throw new BadRequestException("guestSessionId is required.");
         }
         Order order = orderRepository.findByIdForUpdate(orderId)
-                .orElseThrow(() -> new ResourceNotFoundException("Sipariş bulunamadı: " + orderId));
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + orderId));
 
         if (!order.getGuestSessionId().equals(guestSessionId.trim())) {
-            throw new AccessDeniedException("Bu siparişi iptal etme yetkiniz yok.");
+            throw new AccessDeniedException("You do not have permission to cancel this order.");
         }
         if (order.getStatus() != OrderStatus.UNDER_REVIEW) {
-            throw new ConflictException("Sadece UNDER_REVIEW durumundaki siparişler iptal edilebilir.");
+            throw new ConflictException("Only UNDER_REVIEW orders can be cancelled.");
         }
 
         order.setStatus(OrderStatus.CANCELLED);
         restoreStockForOrder(order);
-        return OrderResponse.from(order);
+        return OrderResponse.from(order, clock.instant());
     }
 
     @Transactional
@@ -154,33 +154,44 @@ public class OrderService {
     }
 
     @Transactional(readOnly = true)
-    public OrderResponse getOrder(Integer orderId) {
+    public OrderResponse getOrder(Integer orderId, String guestSessionId, boolean isStaff) {
+        if (!isStaff && !StringUtils.hasText(guestSessionId)) {
+            throw new BadRequestException("guestSessionId is required to view order details.");
+        }
         Order order = orderRepository.findById(orderId)
-                .orElseThrow(() -> new ResourceNotFoundException("Sipariş bulunamadı: " + orderId));
-        return OrderResponse.from(order);
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + orderId));
+        if (!isStaff && !order.getGuestSessionId().equals(guestSessionId.trim())) {
+            throw new AccessDeniedException("You do not have permission to view this order.");
+        }
+        return OrderResponse.from(order, clock.instant());
     }
 
     @Transactional(readOnly = true)
-    public List<OrderResponse> getGuestOrders(String guestSessionId) {
+    public List<OrderResponse> getGuestOrders(String guestSessionId, Integer tableId) {
         if (!StringUtils.hasText(guestSessionId)) {
-            throw new BadRequestException("guestSessionId parametresi zorunludur.");
+            throw new BadRequestException("guestSessionId parameter is required.");
         }
-        return orderRepository.findByGuestSessionIdOrderByCreatedAtDesc(guestSessionId.trim()).stream()
-                .map(OrderResponse::from)
+        Instant now = clock.instant();
+        List<Order> orders = tableId != null
+                ? orderRepository.findByGuestSessionIdAndTableTableIdOrderByCreatedAtDesc(guestSessionId.trim(), tableId)
+                : orderRepository.findByGuestSessionIdOrderByCreatedAtDesc(guestSessionId.trim());
+        return orders.stream()
+                .map(order -> OrderResponse.from(order, now))
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public List<OrderResponse> getBaristaQueue() {
+        Instant now = clock.instant();
         return orderRepository.findByStatusInOrderByCreatedAtAsc(BARISTA_QUEUE_STATUSES).stream()
-                .map(OrderResponse::from)
+                .map(order -> OrderResponse.from(order, now))
                 .toList();
     }
 
     @Transactional
     public OrderResponse updateBaristaStatus(Integer orderId, OrderStatus targetStatus, Integer staffUserId) {
         Order order = orderRepository.findByIdForUpdate(orderId)
-                .orElseThrow(() -> new ResourceNotFoundException("Sipariş bulunamadı: " + orderId));
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + orderId));
 
         Instant now = clock.instant();
         if (order.getStatus() == OrderStatus.PAID && targetStatus == OrderStatus.PREPARING) {
@@ -190,37 +201,39 @@ public class OrderService {
             order.setStatus(OrderStatus.READY);
             order.setReadyAt(now);
         } else {
-            throw new ConflictException("Geçersiz barista durum geçişi: " + order.getStatus() + " -> " + targetStatus);
+            throw new ConflictException("Invalid barista status transition: " + order.getStatus() + " -> " + targetStatus);
         }
 
         StaffUser staff = staffUserRepository.getReferenceById(staffUserId);
         order.setHandledBy(staff);
-        return OrderResponse.from(order);
+        return OrderResponse.from(order, now);
     }
 
     @Transactional(readOnly = true)
     public List<OrderResponse> getWaiterReadyOrders() {
+        Instant now = clock.instant();
         return orderRepository.findByStatusOrderByTableNumber(OrderStatus.READY).stream()
-                .map(OrderResponse::from)
+                .map(order -> OrderResponse.from(order, now))
                 .toList();
     }
 
     @Transactional
     public OrderResponse markServed(Integer orderId, Integer staffUserId) {
         Order order = orderRepository.findByIdForUpdate(orderId)
-                .orElseThrow(() -> new ResourceNotFoundException("Sipariş bulunamadı: " + orderId));
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + orderId));
 
         if (order.getStatus() != OrderStatus.READY) {
-            throw new ConflictException("Sadece READY durumundaki siparişler SERVED yapılabilir. Mevcut durum: "
+            throw new ConflictException("Only READY orders can be marked as SERVED. Current status: "
                     + order.getStatus());
         }
 
+        Instant now = clock.instant();
         order.setStatus(OrderStatus.SERVED);
-        order.setServedAt(clock.instant());
+        order.setServedAt(now);
         if (order.getHandledBy() == null) {
             order.setHandledBy(staffUserRepository.getReferenceById(staffUserId));
         }
-        return OrderResponse.from(order);
+        return OrderResponse.from(order, now);
     }
 
     private OrderItem buildOrderItem(MenuItem menuItem, OrderItemRequest req) {
@@ -230,7 +243,7 @@ public class OrderService {
         List<MenuItemSize> availableSizes = menuItem.getSizes();
         if (availableSizes == null || availableSizes.isEmpty()) {
             if (StringUtils.hasText(req.sizeCode())) {
-                throw new BadRequestException("Bu ürün için boyut seçimi yok: " + menuItem.getName());
+                throw new BadRequestException("Size selection is not supported for item: " + menuItem.getName());
             }
         } else {
             MenuItemSize chosenSize;
@@ -240,7 +253,7 @@ public class OrderService {
                         .filter(s -> s.getSizeCode().equalsIgnoreCase(requestedCode))
                         .findFirst()
                         .orElseThrow(() -> new BadRequestException(
-                                menuItem.getName() + " için geçersiz boyut: " + requestedCode));
+                                "Invalid size '" + requestedCode + "' for item: " + menuItem.getName()));
             } else {
                 chosenSize = availableSizes.stream()
                         .filter(MenuItemSize::isDefaultSize)
@@ -258,10 +271,10 @@ public class OrderService {
             for (Integer addOnId : new LinkedHashSet<>(req.addOnIds())) {
                 MenuAddOn addOn = allowedAddOns.get(addOnId);
                 if (addOn == null) {
-                    throw new BadRequestException("Ekstra seçenek bu ürüne ait değil (addonId=" + addOnId + ")");
+                    throw new BadRequestException("Add-on does not belong to this menu item (addonId=" + addOnId + ").");
                 }
                 if (!addOn.isAvailable()) {
-                    throw new BadRequestException("Ekstra seçenek şu anda mevcut değil: " + addOn.getName());
+                    throw new BadRequestException("Add-on is currently unavailable: " + addOn.getName());
                 }
                 unitPrice = unitPrice.add(addOn.getExtraPrice());
                 selectedAddOnNames.add(addOn.getName());
@@ -277,7 +290,7 @@ public class OrderService {
                 String canonical = removableMap.get(rawIngredient.trim().toLowerCase(Locale.ROOT));
                 if (canonical == null) {
                     throw new BadRequestException(
-                            menuItem.getName() + " üründen çıkarılamaz malzeme: " + rawIngredient);
+                            "Ingredient '" + rawIngredient + "' cannot be removed from: " + menuItem.getName());
                 }
                 if (seenRemoved.add(canonical)) {
                     removed.add(canonical);

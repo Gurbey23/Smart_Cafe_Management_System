@@ -40,25 +40,25 @@ public class AdminController {
     private final AdminSummaryService adminSummaryService;
 
     @GetMapping("/tables")
-    @Operation(summary = "Tüm masaları QR token ve kodlarıyla listele")
+    @Operation(summary = "List all tables including QR tokens and fallback codes")
     public ResponseEntity<List<TableResponse>> getAllTables() {
         return ResponseEntity.ok(tableTrackingService.getAdminTables());
     }
 
     @PostMapping("/tables/{tableId}/rotate-qr")
-    @Operation(summary = "Masa için yeni QR token ve 4 haneli fallback kodu üret")
+    @Operation(summary = "Generate a new QR token and 4-digit fallback code for a table")
     public ResponseEntity<TableResponse> rotateQr(@PathVariable Integer tableId) {
         return ResponseEntity.ok(tableTrackingService.rotateQr(tableId));
     }
 
     @PostMapping("/menu")
-    @Operation(summary = "Yeni menü ürünü oluştur")
+    @Operation(summary = "Create a new menu item")
     public ResponseEntity<MenuItemResponse> createMenuItem(@Valid @RequestBody MenuItemRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(menuService.createMenuItem(request));
     }
 
     @PutMapping("/menu/{id}")
-    @Operation(summary = "Menü ürününü güncelle")
+    @Operation(summary = "Update an existing menu item")
     public ResponseEntity<MenuItemResponse> updateMenuItem(
             @PathVariable Integer id,
             @Valid @RequestBody MenuItemRequest request) {
@@ -66,7 +66,7 @@ public class AdminController {
     }
 
     @PatchMapping("/menu/{id}/availability")
-    @Operation(summary = "Menü ürününün satış durumunu (isAvailable) aç/kapat")
+    @Operation(summary = "Toggle menu item availability (isAvailable)")
     public ResponseEntity<MenuItemResponse> updateAvailability(
             @PathVariable Integer id,
             @Valid @RequestBody AvailabilityRequest request) {
@@ -74,14 +74,14 @@ public class AdminController {
     }
 
     @DeleteMapping("/menu/{id}")
-    @Operation(summary = "Menü ürününü sil")
+    @Operation(summary = "Delete a menu item")
     public ResponseEntity<Void> deleteMenuItem(@PathVariable Integer id) {
         menuService.deleteMenuItem(id);
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping(value = "/menu/{id}/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @Operation(summary = "Menü ürünü görseli yükle (JPEG/PNG/WebP, maks 5 MB)")
+    @Operation(summary = "Upload menu item image (JPEG/PNG/WebP, max 5 MB)")
     public ResponseEntity<MenuItemResponse> uploadImage(
             @PathVariable Integer id,
             @RequestParam("file") MultipartFile file) {
@@ -89,7 +89,7 @@ public class AdminController {
     }
 
     @GetMapping("/summary/daily")
-    @Operation(summary = "Günlük sipariş, ciro, masa doluluk ve düşük stok özeti")
+    @Operation(summary = "Get daily orders, revenue, occupied tables, and low-stock summary")
     public ResponseEntity<DailySummaryResponse> getDailySummary() {
         return ResponseEntity.ok(adminSummaryService.getDailySummary());
     }

@@ -12,6 +12,7 @@ import com.smartcafe.entity.Order;
 import com.smartcafe.entity.OrderItem;
 import com.smartcafe.enums.OrderStatus;
 import com.smartcafe.enums.TableStatus;
+import com.smartcafe.exception.BadRequestException;
 import com.smartcafe.exception.ConflictException;
 import com.smartcafe.repository.CafeTableRepository;
 import com.smartcafe.repository.MenuItemRepository;
@@ -22,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.access.AccessDeniedException;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -125,7 +127,9 @@ class OrderServiceTest {
         assertThat(resp.totalAmount()).isEqualByComparingTo("530.00");
         assertThat(resp.status()).isEqualTo(OrderStatus.UNDER_REVIEW);
         assertThat(resp.expiresAt()).isEqualTo(NOW.plusSeconds(300));
+        assertThat(resp.remainingSeconds()).isEqualTo(300L);
         assertThat(resp.items()).hasSize(1);
+        assertThat(resp.items().get(0).sizeLabel()).isEqualTo("Large");
         assertThat(resp.items().get(0).unitPrice()).isEqualByComparingTo("265.00");
         assertThat(resp.items().get(0).selectedAddOns()).containsExactly("Oat Milk");
         assertThat(resp.items().get(0).removedIngredients()).containsExactly("Milk Foam");
@@ -178,11 +182,39 @@ class OrderServiceTest {
 
         OrderResponse cancelled = orderService.cancelOrder(55, "guest-1");
         assertThat(cancelled.status()).isEqualTo(OrderStatus.CANCELLED);
+        assertThat(cancelled.remainingSeconds()).isZero();
         verify(menuItemRepository).incrementStock(2, 3);
 
         order.setStatus(OrderStatus.UNDER_REVIEW);
         boolean expired = orderService.expireOrder(55, NOW);
         assertThat(expired).isTrue();
         assertThat(order.getStatus()).isEqualTo(OrderStatus.EXPIRED);
+    }
+
+    @Test
+    void getOrderEnforcesGuestOwnershipAndAllowsStaff() {
+        Order order = new Order();
+        order.setOrderId(70);
+        order.setOrderCode("SC-7070");
+        order.setTable(table);
+        order.setGuestSessionId("guest-owner");
+        order.setStatus(OrderStatus.UNDER_REVIEW);
+        order.setCreatedAt(NOW);
+        order.setExpiresAt(NOW.plusSeconds(120));
+
+        assertThatThrownBy(() -> orderService.getOrder(70, null, false))
+                .isInstanceOf(BadRequestException.class);
+
+        when(orderRepository.findById(70)).thenReturn(Optional.of(order));
+
+        assertThatThrownBy(() -> orderService.getOrder(70, "other-guest", false))
+                .isInstanceOf(AccessDeniedException.class);
+
+        OrderResponse guestView = orderService.getOrder(70, "guest-owner", false);
+        assertThat(guestView.orderId()).isEqualTo(70);
+        assertThat(guestView.remainingSeconds()).isEqualTo(120L);
+
+        OrderResponse staffView = orderService.getOrder(70, null, true);
+        assertThat(staffView.orderId()).isEqualTo(70);
     }
 }

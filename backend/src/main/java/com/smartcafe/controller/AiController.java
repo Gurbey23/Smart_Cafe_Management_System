@@ -31,13 +31,13 @@ public class AiController {
     private final AiAssistantService aiAssistantService;
 
     @PostMapping("/recommend")
-    @Operation(summary = "Seçili alerjenleri keserek güvenli ürün önerisi üret ve logla")
+    @Operation(summary = "Generate allergen-safe menu recommendations and log the interaction")
     public ResponseEntity<AiRecommendResponse> recommend(@Valid @RequestBody AiRecommendRequest request) {
         return ResponseEntity.ok(aiAssistantService.recommend(request));
     }
 
     @GetMapping("/history")
-    @Operation(summary = "Masa ve misafir oturumuna ait AI sohbet geçmişini getir")
+    @Operation(summary = "Get AI chat history for a table and guest session")
     public ResponseEntity<List<AiChatHistoryItem>> history(
             @RequestParam @NotNull Integer tableId,
             @RequestParam @NotBlank String guestSessionId) {

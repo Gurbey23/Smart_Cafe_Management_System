@@ -10,7 +10,7 @@ import java.math.BigDecimal;
 
 public record MenuItemSizeDto(
         Integer sizeId,
-        @NotBlank @Pattern(regexp = "[SML]", message = "sizeCode S, M veya L olmalıdır") String sizeCode,
+        @NotBlank @Pattern(regexp = "[SML]", message = "sizeCode must be S, M, or L") String sizeCode,
         @NotBlank @Size(max = 30) String sizeLabel,
         @DecimalMin("0.00") BigDecimal priceDelta,
         Boolean isDefault

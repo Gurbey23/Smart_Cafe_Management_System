@@ -56,9 +56,9 @@ public class SecurityConfig {
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(eh -> eh
                         .authenticationEntryPoint((req, res, ex) ->
-                                writeError(res, req, HttpStatus.UNAUTHORIZED, "Kimlik doğrulama gerekli."))
+                                writeError(res, req, HttpStatus.UNAUTHORIZED, "Authentication is required."))
                         .accessDeniedHandler((req, res, ex) ->
-                                writeError(res, req, HttpStatus.FORBIDDEN, "Bu işlem için yetkiniz yok.")))
+                                writeError(res, req, HttpStatus.FORBIDDEN, "You do not have permission to perform this action.")))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/auth/login").permitAll()

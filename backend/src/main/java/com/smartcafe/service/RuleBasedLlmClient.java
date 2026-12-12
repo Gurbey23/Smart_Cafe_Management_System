@@ -30,9 +30,8 @@ public class RuleBasedLlmClient implements LlmClient {
 
         if (safeItems.isEmpty()) {
             String msg = selectedAllergens.isEmpty()
-                    ? "Şu anda stokta uygun bir ürün bulunamadı."
-                    : "Seçtiğiniz alerjen filtrelerine (" + String.join(", ", selectedAllergens)
-                    + ") uygun ve stokta mevcut bir ürün bulunamadı.";
+                    ? "No matching items are currently available in stock."
+                    : "No in-stock items match your allergen filters (" + String.join(", ", selectedAllergens) + ").";
             return new LlmResult(msg, List.of(), provider);
         }
 
@@ -50,12 +49,12 @@ public class RuleBasedLlmClient implements LlmClient {
 
         List<Integer> ids = top.stream().map(MenuItem::getItemId).toList();
         String itemList = top.stream()
-                .map(i -> i.getName() + " (" + i.getPrice() + " TL)")
+                .map(i -> i.getName() + " (" + i.getPrice() + " TRY)")
                 .collect(Collectors.joining(", "));
 
         String allergenPrefix = selectedAllergens.isEmpty()
-                ? "Menüden size uygun öneriler: "
-                : "Seçtiğiniz alerjenlere (" + String.join(", ", selectedAllergens) + ") karşı güvenli öneriler: ";
+                ? "Recommended menu items for you: "
+                : "Allergen-safe recommendations (excluding " + String.join(", ", selectedAllergens) + "): ";
 
         return new LlmResult(allergenPrefix + itemList + ".", ids, provider);
     }

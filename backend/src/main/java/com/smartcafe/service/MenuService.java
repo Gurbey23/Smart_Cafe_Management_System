@@ -61,7 +61,7 @@ public class MenuService {
     @Transactional(readOnly = true)
     public MenuItemResponse getMenuItem(Integer id) {
         MenuItem item = menuItemRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Menü ürünü bulunamadı: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Menu item not found: " + id));
         return toResponse(item);
     }
 
@@ -88,7 +88,7 @@ public class MenuService {
     public MenuItemResponse createMenuItem(MenuItemRequest request) {
         String cleanName = request.name().trim();
         if (menuItemRepository.existsByNameIgnoreCase(cleanName)) {
-            throw new ConflictException("Bu isimde bir menü ürünü zaten var: " + cleanName);
+            throw new ConflictException("A menu item with this name already exists: " + cleanName);
         }
 
         MenuItem item = new MenuItem();
@@ -112,11 +112,11 @@ public class MenuService {
     @Transactional
     public MenuItemResponse updateMenuItem(Integer id, MenuItemRequest request) {
         MenuItem item = menuItemRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Menü ürünü bulunamadı: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Menu item not found: " + id));
 
         String cleanName = request.name().trim();
         if (menuItemRepository.existsByNameIgnoreCaseAndItemIdNot(cleanName, id)) {
-            throw new ConflictException("Bu isimde başka bir menü ürünü zaten var: " + cleanName);
+            throw new ConflictException("Another menu item with this name already exists: " + cleanName);
         }
 
         applyScalarFields(item, request, false);
@@ -152,7 +152,7 @@ public class MenuService {
     @Transactional
     public MenuItemResponse updateAvailability(Integer id, boolean available) {
         MenuItem item = menuItemRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Menü ürünü bulunamadı: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Menu item not found: " + id));
         item.setAvailable(available);
         return toResponse(menuItemRepository.save(item));
     }
@@ -160,10 +160,10 @@ public class MenuService {
     @Transactional
     public void deleteMenuItem(Integer id) {
         MenuItem item = menuItemRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Menü ürünü bulunamadı: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Menu item not found: " + id));
 
         if (orderItemRepository.existsByMenuItemItemId(id)) {
-            throw new ConflictException("Geçmiş siparişlerde kullanılan ürün silinemez; bunun yerine satışa kapatabilirsiniz.");
+            throw new ConflictException("Cannot delete a menu item referenced by existing orders; disable its availability instead.");
         }
 
         String oldImage = item.getImageUrl();
@@ -175,7 +175,7 @@ public class MenuService {
     @Transactional
     public MenuItemResponse uploadImage(Integer id, MultipartFile file) {
         MenuItem item = menuItemRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Menü ürünü bulunamadı: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Menu item not found: " + id));
 
         String newImageUrl = fileStorageService.storeMenuImage(file);
         String oldImageUrl = item.getImageUrl();
@@ -231,7 +231,7 @@ public class MenuService {
         for (MenuItemSizeDto dto : sizeDtos) {
             String code = dto.sizeCode().trim().toUpperCase(Locale.ROOT);
             if (!seenCodes.add(code)) {
-                throw new BadRequestException("Aynı boyut kodu birden fazla kez verilemez: " + code);
+                throw new BadRequestException("Duplicate size code is not allowed: " + code);
             }
             MenuItemSize size = new MenuItemSize();
             size.setMenuItem(item);
@@ -246,7 +246,7 @@ public class MenuService {
     private void applyAddOns(MenuItem item, List<Integer> addOnIds) {
         for (Integer addOnId : new LinkedHashSet<>(addOnIds)) {
             MenuAddOn addOn = menuAddOnRepository.findById(addOnId)
-                    .orElseThrow(() -> new ResourceNotFoundException("Ekstra seçenek bulunamadı: " + addOnId));
+                    .orElseThrow(() -> new ResourceNotFoundException("Menu add-on not found: " + addOnId));
             item.getAddOns().add(addOn);
         }
     }
@@ -257,12 +257,12 @@ public class MenuService {
             Allergen allergen;
             if (dto.allergenId() != null) {
                 allergen = allergenRepository.findById(dto.allergenId())
-                        .orElseThrow(() -> new ResourceNotFoundException("Alerjen bulunamadı: " + dto.allergenId()));
+                        .orElseThrow(() -> new ResourceNotFoundException("Allergen not found: " + dto.allergenId()));
             } else if (StringUtils.hasText(dto.badgeCode())) {
                 allergen = allergenRepository.findByBadgeCodeIgnoreCase(dto.badgeCode().trim())
-                        .orElseThrow(() -> new ResourceNotFoundException("Alerjen bulunamadı: " + dto.badgeCode()));
+                        .orElseThrow(() -> new ResourceNotFoundException("Allergen not found: " + dto.badgeCode()));
             } else {
-                throw new BadRequestException("Her alerjen için allergenId veya badgeCode verilmelidir.");
+                throw new BadRequestException("Each allergen must specify either allergenId or badgeCode.");
             }
             if (seenIds.add(allergen.getAllergenId())) {
                 item.getAllergens().add(new MenuItemAllergen(
