@@ -14,8 +14,12 @@ String tableLabel(String number) =>
     'Table ${number.replaceFirst(RegExp(r'^[Tt]'), '')}';
 
 /// Müşteri üst barı: logo + ortak masa sayacı rozeti + tek seferlik +3 dk.
+/// Üstüne açılan sayfalarda [showBack] ile geri oku eklenir; sayaç her
+/// müşteri ekranında görünür kalır.
 class CustomerTopBar extends StatelessWidget implements PreferredSizeWidget {
-  const CustomerTopBar({super.key});
+  const CustomerTopBar({super.key, this.showBack = false});
+
+  final bool showBack;
 
   @override
   Size get preferredSize => const Size.fromHeight(64);
@@ -28,27 +32,41 @@ class CustomerTopBar extends StatelessWidget implements PreferredSizeWidget {
       bottom: false,
       child: Container(
         height: 64,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: EdgeInsets.only(left: showBack ? 4 : 16, right: 16),
         decoration: const BoxDecoration(
           color: AppColors.cream,
           border: Border(bottom: BorderSide(color: AppColors.sand)),
         ),
-        child: BrandMark(
-          trailing: table == null
-              ? const SizedBox.shrink()
-              : s.phase == TimerPhase.hidden
-                  ? Text(tableLabel(table.tableNumber),
-                      style: const TextStyle(color: AppColors.stone))
-                  : Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _TimerPill(tableNumber: table.tableNumber),
-                        if (s.canExtend) ...[
-                          const SizedBox(width: 6),
-                          const _ExtendButton(),
+        child: Row(
+          children: [
+            if (showBack)
+              IconButton(
+                tooltip: 'Back',
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () => Navigator.of(context).maybePop(),
+              ),
+            Expanded(
+              child: BrandMark(
+                trailing: table == null
+                    ? const SizedBox.shrink()
+                    : s.phase == TimerPhase.hidden
+                    ? Text(
+                        tableLabel(table.tableNumber),
+                        style: const TextStyle(color: AppColors.stone),
+                      )
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _TimerPill(tableNumber: table.tableNumber),
+                          if (s.canExtend) ...[
+                            const SizedBox(width: 6),
+                            const _ExtendButton(),
+                          ],
                         ],
-                      ],
-                    ),
+                      ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -70,7 +88,10 @@ class _TimerPillState extends State<_TimerPill> {
   @override
   void initState() {
     super.initState();
-    _tick = Timer.periodic(const Duration(milliseconds: 250), (_) => setState(() {}));
+    _tick = Timer.periodic(
+      const Duration(milliseconds: 250),
+      (_) => setState(() {}),
+    );
   }
 
   @override
@@ -122,7 +143,9 @@ class _ExtendButton extends StatelessWidget {
     final s = context.read<TableSession>();
     try {
       await s.extend();
-      if (context.mounted) showMessage(context, 'Table time extended by 3 minutes.');
+      if (context.mounted) {
+        showMessage(context, 'Table time extended by 3 minutes.');
+      }
     } on ApiException catch (e) {
       if (!context.mounted) return;
       showMessage(
@@ -147,7 +170,9 @@ class _ExtendButton extends StatelessWidget {
           disabledForegroundColor: AppColors.white,
           minimumSize: const Size(0, 30),
           padding: const EdgeInsets.symmetric(horizontal: 10),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(999),
+          ),
           textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
         ),
         child: const Text('+3 min'),
@@ -164,7 +189,8 @@ class TableExpiredBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final expired = context.select<TableSession, bool>(
-        (s) => s.phase == TimerPhase.expired);
+      (s) => s.phase == TimerPhase.expired,
+    );
     if (!expired) return const SizedBox.shrink();
     return Container(
       key: const Key('expired-banner'),

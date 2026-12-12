@@ -19,16 +19,27 @@ class BrandMark extends StatelessWidget {
             color: AppColors.espresso,
             shape: BoxShape.circle,
           ),
-          child: const Icon(Icons.coffee_outlined, color: AppColors.white, size: 18),
+          child: const Icon(
+            Icons.coffee_outlined,
+            color: AppColors.white,
+            size: 18,
+          ),
         ),
         const SizedBox(width: 10),
+        Text('Smart Café', style: AppTheme.display(18), maxLines: 1),
+        const SizedBox(width: 8),
+        // Kalan alan sağdaki öğeye; dar ekranda sayaç ve buton taşmak
+        // yerine küçülür.
         Expanded(
-          child: Text('Smart Café',
-              style: AppTheme.display(18),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis),
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: trailing ?? const SizedBox.shrink(),
+            ),
+          ),
         ),
-        ?trailing,
       ],
     );
   }
@@ -39,10 +50,10 @@ class FooterNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const Text(
-        'Smart Café  •  Table service',
-        textAlign: TextAlign.center,
-        style: TextStyle(color: AppColors.stone, fontSize: 12),
-      );
+    'Smart Café  •  Table service',
+    textAlign: TextAlign.center,
+    style: TextStyle(color: AppColors.stone, fontSize: 12),
+  );
 }
 
 void showMessage(BuildContext context, String text) {

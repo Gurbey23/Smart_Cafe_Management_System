@@ -44,7 +44,7 @@ void main() {
     // Kod ekranının kapanma geçişi bitsin (sayaç her 250 ms yeniden çizdiği
     // için pumpAndSettle kullanılamaz).
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('You’re at Table 03'), findsOneWidget);
+    expect(find.text('Explore the menu'), findsOneWidget);
     expect(find.textContaining('T03 · 0'), findsOneWidget);
 
     final pillBox = tester.widget<Container>(pill).decoration as BoxDecoration;
@@ -58,6 +58,7 @@ void main() {
     // Kapanırken açık zamanlayıcı kalmasın.
     d.table.dispose();
     await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
   });
 
   testWidgets('son dakikada rozet kırmızı', (tester) async {
@@ -74,6 +75,7 @@ void main() {
 
     d.table.dispose();
     await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
   });
 
   testWidgets('ödeme sonrası sayaç yerine masa adı görünür', (tester) async {
@@ -86,5 +88,6 @@ void main() {
 
     d.table.dispose();
     await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
   });
 }

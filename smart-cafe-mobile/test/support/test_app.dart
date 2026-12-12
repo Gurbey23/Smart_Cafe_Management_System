@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:smart_cafe_mobile/app.dart';
+import 'package:smart_cafe_mobile/app_scope.dart';
 import 'package:smart_cafe_mobile/core/api/api_client.dart';
 import 'package:smart_cafe_mobile/core/api/smart_cafe_api.dart';
 import 'package:smart_cafe_mobile/core/storage/session_store.dart';
@@ -10,45 +11,49 @@ import 'package:smart_cafe_mobile/state/table_session.dart';
 
 import 'fake_backend.dart';
 
+/// main.dart'taki kurulumun sahte backend'li kopyası.
 class TestDeps {
-  TestDeps(this.store, this.app, this.api, this.table, this.backend);
-  final SessionStore store;
-  final AppSession app;
-  final SmartCafeApi api;
-  final TableSession table;
+  TestDeps(this.scope, this.backend);
+  final AppScope scope;
   final FakeBackend backend;
+
+  SessionStore get store => scope.store;
+  AppSession get app => scope.app;
+  SmartCafeApi get api => scope.api;
+  TableSession get table => scope.table;
 }
 
-/// main.dart'taki kurulumun sahte backend'li kopyası.
 Future<TestDeps> buildDeps(
   FakeHandler h, {
   Duration pollEvery = const Duration(hours: 1),
   DateTime Function()? clock,
 }) async {
-  final store = SessionStore(await SharedPreferences.getInstance());
-  final app = AppSession(store);
   final backend = FakeBackend(h);
-  final api = SmartCafeApi(ApiClient(readToken: () => app.staffToken, dio: backend.dio()));
-  app.attachApi(api);
-  await app.restore();
-  final table = TableSession(
-      api: api, store: store, app: app, pollEvery: pollEvery, clock: clock);
-  await table.restore();
-  return TestDeps(store, app, api, table, backend);
+  final scope = await AppScope.create(
+    SessionStore(await SharedPreferences.getInstance()),
+    client: (app) => ApiClient(readToken: () => app.staffToken, dio: backend.dio()),
+    tablePoll: pollEvery,
+    clock: clock,
+  );
+  return TestDeps(scope, backend);
 }
 
 Future<TestDeps> pumpApp(WidgetTester tester, FakeHandler h) async {
   final deps = (await tester.runAsync(() => buildDeps(h)))!;
   await tester.pumpWidget(MultiProvider(
-    providers: [
-      Provider.value(value: deps.api),
-      ChangeNotifierProvider.value(value: deps.app),
-      ChangeNotifierProvider.value(value: deps.table),
-    ],
+    providers: deps.scope.providers,
     child: const SmartCafeApp(),
   ));
   await tester.pumpAndSettle();
   return deps;
+}
+
+/// Sayfa geçişlerini bitirir. Müşteri ekranında sayaç her 250 ms yeniden
+/// çizdiği için pumpAndSettle hiç durulmaz; birkaç kare yeter.
+Future<void> settle(WidgetTester tester) async {
+  for (var i = 0; i < 12; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
 }
 
 /// [until] görünene kadar (en fazla ~5 sn test saati) bekler.
