@@ -38,7 +38,7 @@ void main() {
     expect(d.table.phase, TimerPhase.lastMinute);
     now = now.add(const Duration(seconds: 59));
     expect(d.table.phase, TimerPhase.expired);
-    d.table.dispose();
+    d.scope.dispose();
   });
 
   test('geçersiz kod 404 fırlatır, mod değişmez', () async {
@@ -61,7 +61,7 @@ void main() {
     expect(d.backend.requests.last.path, '/api/tables/3/extend');
     expect(d.table.remaining, const Duration(seconds: 400));
     expect(d.table.canExtend, isFalse);
-    d.table.dispose();
+    d.scope.dispose();
   });
 
   test('başkası uzatmışsa 409 sonrası durum yenilenir', () async {
@@ -78,7 +78,7 @@ void main() {
     await expectLater(d.table.extend(),
         throwsA(isA<ApiException>().having((e) => e.isConflict, '409', isTrue)));
     expect(d.table.canExtend, isFalse);
-    d.table.dispose();
+    d.scope.dispose();
   });
 
   test('ilk PAID sonrası sayaç kalkar (sessionExpiresAt null)', () async {
@@ -92,7 +92,7 @@ void main() {
     await d.table.refresh();
     expect(d.table.phase, TimerPhase.hidden);
     expect(d.table.canExtend, isFalse);
-    d.table.dispose();
+    d.scope.dispose();
   });
 
   test('garson masayı boşaltınca müşteri karşılama ekranına döner', () async {
@@ -122,7 +122,7 @@ void main() {
     remaining = 475; // başka misafir +3 dk uzattı
     await d.table.refresh();
     expect(d.table.remaining, const Duration(seconds: 475));
-    d.table.dispose();
+    d.scope.dispose();
   });
 
   test('uygulama yeniden açılınca kayıtlı masaya döner', () async {
@@ -131,7 +131,7 @@ void main() {
     expect(d.backend.requests.single.path, '/api/tables/3');
     expect(d.app.mode, AppMode.customer);
     expect(d.table.remaining, const Duration(seconds: 120));
-    d.table.dispose();
+    d.scope.dispose();
   });
 
   test('sunucuya ulaşılamazsa masa korunur ve hata gösterilir', () async {
@@ -144,6 +144,6 @@ void main() {
     expect(d.app.mode, AppMode.customer);
     expect(d.table.table, isNotNull);
     expect(d.table.lastError?.isNetwork, isTrue);
-    d.table.dispose();
+    d.scope.dispose();
   });
 }

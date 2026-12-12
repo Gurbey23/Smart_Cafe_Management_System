@@ -22,10 +22,10 @@ class TableSession extends ChangeNotifier {
     required AppSession app,
     this.pollEvery = const Duration(seconds: 5),
     DateTime Function()? clock,
-  })  : _api = api,
-        _store = store,
-        _app = app,
-        _now = clock ?? DateTime.now;
+  }) : _api = api,
+       _store = store,
+       _app = app,
+       _now = clock ?? DateTime.now;
 
   final SmartCafeApi _api;
   final SessionStore _store;
@@ -34,6 +34,7 @@ class TableSession extends ChangeNotifier {
   final DateTime Function() _now;
 
   int? _tableId;
+  DateTime? _enteredAt;
   CafeTable? _table;
   DateTime? _deadline;
   Timer? _poll;
@@ -43,6 +44,9 @@ class TableSession extends ChangeNotifier {
 
   CafeTable? get table => _table;
   int? get tableId => _tableId;
+
+  /// Bu masaya oturulan an (sunucu saatiyle, UTC).
+  DateTime? get enteredAt => _enteredAt;
   bool get extending => _extending;
 
   /// Son yenileme hatası (ör. sunucuya ulaşılamadı).
@@ -66,19 +70,31 @@ class TableSession extends ChangeNotifier {
 
   // ---- Giriş ---------------------------------------------------------------
 
-  Future<void> enterWithCode(String code) =>
-      _enter(() => _api.enterTable(fallbackCode: code, guestSessionId: _app.guestSessionId));
+  Future<void> enterWithCode(String code) => _enter(
+    () => _api.enterTable(
+      fallbackCode: code,
+      guestSessionId: _app.guestSessionId,
+    ),
+  );
 
-  Future<void> enterWithQr(String token) =>
-      _enter(() => _api.enterTable(qrToken: token, guestSessionId: _app.guestSessionId));
+  Future<void> enterWithQr(String token) => _enter(
+    () => _api.enterTable(qrToken: token, guestSessionId: _app.guestSessionId),
+  );
 
   Future<void> _enter(Future<CafeTable> Function() call) async {
     final t = await call();
-    if (t.guestSessionId != null) await _app.adoptGuestSessionId(t.guestSessionId!);
+    if (t.guestSessionId != null) {
+      await _app.adoptGuestSessionId(t.guestSessionId!);
+    }
+    // Aynı masaya yeniden girmek (QR'ı tekrar okutmak) oturuşu sıfırlamaz.
+    final sameSitting =
+        _store.savedTableId == t.tableId && _store.savedEnteredAt != null;
+    _enteredAt = sameSitting ? _store.savedEnteredAt : _api.clock.now();
     _tableId = t.tableId;
     _lastError = null;
     _apply(t, force: true);
     await _store.saveTableId(t.tableId);
+    await _store.saveEnteredAt(_enteredAt);
     await _app.enterCustomerMode();
     _startPolling();
   }
@@ -92,6 +108,7 @@ class TableSession extends ChangeNotifier {
       return;
     }
     _tableId = id;
+    _enteredAt = _store.savedEnteredAt;
     await refresh();
     if (_tableId != null) _startPolling();
   }
@@ -122,7 +139,9 @@ class TableSession extends ChangeNotifier {
       final t = await _api.getTable(id);
       _lastError = null;
       if (t.status != TableStatus.occupied) {
-        await _end('Your table session has ended. Scan the table code to start again.');
+        await _end(
+          'Your table session has ended. Scan the table code to start again.',
+        );
         return;
       }
       _apply(t);
@@ -141,11 +160,14 @@ class TableSession extends ChangeNotifier {
     if (t.sessionExpiresAt == null) {
       _deadline = null;
     } else {
-      final secs = t.remainingSeconds ??
+      final secs =
+          t.remainingSeconds ??
           t.sessionExpiresAt!.difference(_now().toUtc()).inSeconds;
       final next = _now().add(Duration(seconds: secs < 0 ? 0 : secs));
       // Yoklama gecikmesi yüzünden sayacın 1 sn ileri geri zıplamasını önle.
-      if (force || _deadline == null || next.difference(_deadline!).abs() > const Duration(seconds: 2)) {
+      if (force ||
+          _deadline == null ||
+          next.difference(_deadline!).abs() > const Duration(seconds: 2)) {
         _deadline = next;
       }
     }
@@ -159,6 +181,7 @@ class TableSession extends ChangeNotifier {
     _stopPolling();
     _clear();
     await _store.saveTableId(null);
+    await _store.saveEnteredAt(null);
     await _app.leaveMode();
     notifyListeners();
   }
@@ -170,6 +193,7 @@ class TableSession extends ChangeNotifier {
 
   void _clear() {
     _tableId = null;
+    _enteredAt = null;
     _table = null;
     _deadline = null;
     _lastError = null;
@@ -185,8 +209,17 @@ class TableSession extends ChangeNotifier {
     _poll = null;
   }
 
+  bool _disposed = false;
+
+  /// Yanıtı kapanıştan sonra gelen istekler bildirim göndermesin.
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
+  }
+
   @override
   void dispose() {
+    _disposed = true;
     _stopPolling();
     super.dispose();
   }

@@ -56,7 +56,7 @@ void main() {
     expect(find.textContaining('T03 · 0'), findsOneWidget);
 
     // Kapanırken açık zamanlayıcı kalmasın.
-    d.table.dispose();
+    d.scope.dispose();
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 10));
   });
@@ -73,7 +73,7 @@ void main() {
     final box = tester.widget<Container>(pill).decoration as BoxDecoration;
     expect(box.color, AppColors.alertBg);
 
-    d.table.dispose();
+    d.scope.dispose();
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 10));
   });
@@ -86,7 +86,7 @@ void main() {
     expect(find.byKey(const Key('timer-pill')), findsNothing);
     expect(find.byKey(const Key('extend-button')), findsNothing);
 
-    d.table.dispose();
+    d.scope.dispose();
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 10));
   });

@@ -25,7 +25,7 @@ void main() {
   }
 
   Future<void> finish(WidgetTester tester, TestDeps d) async {
-    d.table.dispose();
+    d.scope.dispose();
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 10));
   }

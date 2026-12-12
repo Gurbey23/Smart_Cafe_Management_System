@@ -9,12 +9,23 @@ import 'state/app_session.dart';
 import 'state/cart.dart';
 import 'state/customer_tabs.dart';
 import 'state/menu_state.dart';
+import 'state/orders_state.dart';
 import 'state/table_session.dart';
 
 /// Uygulamanın tüm durum nesneleri ve aralarındaki bağlar.
 /// main.dart ve testler aynı kurulumu kullanır.
 class AppScope {
-  AppScope._(this.store, this.app, this.api, this.table, this.menu, this.cart, this.chat, this.tabs);
+  AppScope._(
+    this.store,
+    this.app,
+    this.api,
+    this.table,
+    this.menu,
+    this.cart,
+    this.chat,
+    this.tabs,
+    this.orders,
+  );
 
   final SessionStore store;
   final AppSession app;
@@ -24,21 +35,52 @@ class AppScope {
   final Cart cart;
   final AiChat chat;
   final CustomerTabs tabs;
+  final OrdersState orders;
 
   static Future<AppScope> create(
     SessionStore store, {
     ApiClient Function(AppSession app)? client,
     Duration tablePoll = const Duration(seconds: 5),
+    Duration ordersPoll = const Duration(seconds: 4),
     DateTime Function()? clock,
   }) async {
     final app = AppSession(store);
-    final api = SmartCafeApi(client?.call(app) ??
-        ApiClient(readToken: () => app.staffToken, onUnauthorized: app.handleUnauthorized));
+    final api = SmartCafeApi(
+      client?.call(app) ??
+          ApiClient(
+            readToken: () => app.staffToken,
+            onUnauthorized: app.handleUnauthorized,
+          ),
+    );
     app.attachApi(api);
     await app.restore();
 
-    final table = TableSession(api: api, store: store, app: app, pollEvery: tablePoll, clock: clock);
-    final scope = AppScope._(store, app, api, table, MenuState(api), Cart(), AiChat(api), CustomerTabs());
+    final table = TableSession(
+      api: api,
+      store: store,
+      app: app,
+      pollEvery: tablePoll,
+      clock: clock,
+    );
+    final cart = Cart();
+    final orders = OrdersState(
+      api: api,
+      app: app,
+      table: table,
+      cart: cart,
+      pollEvery: ordersPoll,
+    );
+    final scope = AppScope._(
+      store,
+      app,
+      api,
+      table,
+      MenuState(api),
+      cart,
+      AiChat(api),
+      CustomerTabs(),
+      orders,
+    );
 
     // Müşteri masadan ayrılınca (ya da garson boşaltınca) sepet, sohbet ve
     // filtreler bir sonraki misafire kalmasın.
@@ -46,27 +88,37 @@ class AppScope {
     app.addListener(() {
       final isCustomer = app.mode == AppMode.customer;
       if (wasCustomer && !isCustomer) scope._resetCustomer();
+      if (!wasCustomer && isCustomer) orders.start();
       wasCustomer = isCustomer;
     });
 
     await table.restore();
+    if (app.mode == AppMode.customer) orders.start();
     return scope;
   }
 
   void _resetCustomer() {
+    orders.reset();
     cart.clear();
     chat.reset();
     menu.reset();
     tabs.go(CustomerTab.menu);
   }
 
+  /// Yoklama zamanlayıcılarını durdurur (testler ve uygulama kapanışı).
+  void dispose() {
+    table.dispose();
+    orders.dispose();
+  }
+
   List<SingleChildWidget> get providers => [
-        Provider<SmartCafeApi>.value(value: api),
-        ChangeNotifierProvider<AppSession>.value(value: app),
-        ChangeNotifierProvider<TableSession>.value(value: table),
-        ChangeNotifierProvider<MenuState>.value(value: menu),
-        ChangeNotifierProvider<Cart>.value(value: cart),
-        ChangeNotifierProvider<AiChat>.value(value: chat),
-        ChangeNotifierProvider<CustomerTabs>.value(value: tabs),
-      ];
+    Provider<SmartCafeApi>.value(value: api),
+    ChangeNotifierProvider<AppSession>.value(value: app),
+    ChangeNotifierProvider<TableSession>.value(value: table),
+    ChangeNotifierProvider<MenuState>.value(value: menu),
+    ChangeNotifierProvider<Cart>.value(value: cart),
+    ChangeNotifierProvider<AiChat>.value(value: chat),
+    ChangeNotifierProvider<CustomerTabs>.value(value: tabs),
+    ChangeNotifierProvider<OrdersState>.value(value: orders),
+  ];
 }

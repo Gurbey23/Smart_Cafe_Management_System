@@ -110,3 +110,121 @@ FakeHandler cafeBackend({
       }
       return (404, apiError(404, 'not found'));
     };
+
+/// Sipariş ve ödemeyi de taklit eden durumlu sahte backend.
+class CafeBackend {
+  CafeBackend({DateTime Function()? now}) : _now = now ?? (() => DateTime.now().toUtc());
+
+  final DateTime Function() _now;
+  final List<Map<String, Object?>> orders = [];
+  Map<String, Object?>? lastCreate;
+  String? lastCancelGuest;
+  int _nextId = 100;
+
+  Map<String, Object?>? _byId(int id) => orders.where((o) => o['orderId'] == id).firstOrNull;
+
+  (int, Object?) handle(RequestOptions req) {
+    final p = req.path;
+    final m = req.method;
+    if (p == '/api/orders' && m == 'POST') {
+      final body = (req.data as Map).cast<String, Object?>();
+      lastCreate = body;
+      final guest = body['guestSessionId'];
+      if (orders.any((o) => o['guestSessionId'] == guest && o['status'] == 'UNDER_REVIEW')) {
+        return (409, apiError(409, 'Bu misafir oturumunun zaten ödeme bekleyen bir siparişi var.'));
+      }
+      final items = [
+        for (final raw in body['items'] as List)
+          () {
+            final i = (raw as Map).cast<String, Object?>();
+            final menu = menuJson.firstWhere((x) => x['itemId'] == i['itemId']);
+            final price = menu['price'] as double;
+            return {
+              'itemId': i['itemId'],
+              'itemName': menu['name'],
+              'quantity': i['quantity'],
+              'selectedSize': null,
+              'unitPrice': price,
+              'lineTotal': price * (i['quantity'] as int),
+              'selectedAddOns': [],
+              'removedIngredients': i['removedIngredients'],
+            };
+          }(),
+      ];
+      final now = _now();
+      final order = <String, Object?>{
+        'orderId': _nextId++,
+        'orderCode': 'SC-${_nextId - 1}',
+        'tableId': body['tableId'],
+        'tableNumber': 'T03',
+        'guestSessionId': guest,
+        'status': 'UNDER_REVIEW',
+        'totalAmount': items.fold<double>(0, (s, i) => s + (i['lineTotal'] as double)),
+        'customerNote': body['customerNote'],
+        'createdAt': now.toIso8601String(),
+        'expiresAt': now.add(const Duration(minutes: 5)).toIso8601String(),
+        'items': items,
+      };
+      orders.add(order);
+      return (200, order);
+    }
+    if (p == '/api/orders' && m == 'GET') {
+      return (200, orders.where((o) => o['guestSessionId'] == req.queryParameters['guestSessionId'] || o['guestSessionId'] == null).toList());
+    }
+    final cancel = RegExp(r'^/api/orders/(\d+)/cancel$').firstMatch(p);
+    if (cancel != null) {
+      final o = _byId(int.parse(cancel.group(1)!))!;
+      lastCancelGuest = '${req.queryParameters['guestSessionId']}';
+      if (o['status'] != 'UNDER_REVIEW') return (409, apiError(409, 'Sadece UNDER_REVIEW iptal edilebilir.'));
+      o['status'] = 'CANCELLED';
+      return (200, o);
+    }
+    final get = RegExp(r'^/api/orders/(\d+)$').firstMatch(p);
+    if (get != null) {
+      final o = _byId(int.parse(get.group(1)!));
+      return o == null ? (404, apiError(404, 'Sipariş bulunamadı')) : (200, o);
+    }
+    if (p == '/api/payments/simulate') {
+      final body = (req.data as Map).cast<String, Object?>();
+      final o = _byId(body['orderId'] as int)!;
+      if (o['status'] != 'UNDER_REVIEW') return (409, apiError(409, 'Sadece UNDER_REVIEW ödenebilir.'));
+      final card = '${body['cardNumber']}';
+      if (card.endsWith('0000')) {
+        return (402, apiError(402, 'Kart banka tarafından reddedildi.', {
+          'orderId': o['orderId'], 'txStatus': 'DECLINED', 'retryAllowed': true,
+        }));
+      }
+      o['status'] = 'PAID';
+      o['paidAt'] = _now().toIso8601String();
+      return (200, {
+        'paymentId': 1,
+        'txStatus': 'APPROVED',
+        'maskedCard': '**** **** **** ${card.substring(card.length - 4)}',
+        'amount': o['totalAmount'],
+        'paidAt': o['paidAt'],
+        'orderId': o['orderId'],
+        'orderCode': o['orderCode'],
+        'orderStatus': 'PAID',
+        'tableId': o['tableId'],
+        'tableNumber': o['tableNumber'],
+        'items': o['items'],
+      });
+    }
+    if (p.startsWith('/api/tables/')) {
+      final paid = orders.any((o) => o['status'] != 'UNDER_REVIEW' && o['status'] != 'CANCELLED' && o['status'] != 'EXPIRED');
+      return (200, tableJson(remaining: paid ? null : 300));
+    }
+    return cafeBackend()(req);
+  }
+}
+
+Map<String, Object?> orderJson(int id, {required int tableId, required String createdAt}) => {
+      'orderId': id,
+      'orderCode': 'SC-$id',
+      'tableId': tableId,
+      'tableNumber': 'T0$tableId',
+      'status': 'SERVED',
+      'totalAmount': 120.0,
+      'createdAt': createdAt,
+      'items': [],
+    };

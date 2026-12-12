@@ -13,7 +13,7 @@ import '../../models/auth.dart';
 /// - Garson: JWT ve profil flutter_secure_storage'da (Android Keystore) tutulur.
 class SessionStore {
   SessionStore(this._prefs, {FlutterSecureStorage? secure})
-      : _secure = secure ?? const FlutterSecureStorage();
+    : _secure = secure ?? const FlutterSecureStorage();
 
   final SharedPreferences _prefs;
   final FlutterSecureStorage _secure;
@@ -21,6 +21,7 @@ class SessionStore {
   static const _kGuestSessionId = 'guest_session_id';
   static const _kMode = 'app_mode';
   static const _kTableId = 'table_id';
+  static const _kEnteredAt = 'table_entered_at';
   static const _kStaffSession = 'staff_session';
 
   /// Var olan misafir kimliğini döndürür, yoksa üretip kaydeder.
@@ -44,6 +45,21 @@ class SessionStore {
       await _prefs.remove(_kTableId);
     } else {
       await _prefs.setInt(_kTableId, id);
+    }
+  }
+
+  /// Bu masaya oturulan an (UTC). Orders sekmesi yalnızca bu oturuşun
+  /// siparişlerini gösterir; aynı misafirin önceki ziyaretleri gizlenir.
+  DateTime? get savedEnteredAt {
+    final v = _prefs.getString(_kEnteredAt);
+    return v == null ? null : DateTime.tryParse(v)?.toUtc();
+  }
+
+  Future<void> saveEnteredAt(DateTime? at) async {
+    if (at == null) {
+      await _prefs.remove(_kEnteredAt);
+    } else {
+      await _prefs.setString(_kEnteredAt, at.toUtc().toIso8601String());
     }
   }
 

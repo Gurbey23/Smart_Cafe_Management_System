@@ -36,18 +36,18 @@ class CartLine {
 
   /// "Medium · Oat Milk · No Cinnamon"
   String get optionsSummary => [
-        ?size?.sizeLabel,
-        ...addOns.map((a) => a.name),
-        ...removed.map((r) => 'No $r'),
-      ].join(' · ');
+    ?size?.sizeLabel,
+    ...addOns.map((a) => a.name),
+    ...removed.map((r) => 'No $r'),
+  ].join(' · ');
 
   OrderItemRequest toRequest() => OrderItemRequest(
-        itemId: item.itemId,
-        quantity: quantity,
-        sizeCode: size?.sizeCode,
-        addOnIds: addOns.map((a) => a.addonId).toList(),
-        removedIngredients: removed,
-      );
+    itemId: item.itemId,
+    quantity: quantity,
+    sizeCode: size?.sizeCode,
+    addOnIds: addOns.map((a) => a.addonId).toList(),
+    removedIngredients: removed,
+  );
 }
 
 class Cart extends ChangeNotifier {
@@ -55,7 +55,21 @@ class Cart extends ChangeNotifier {
   static const maxQuantity = 20;
   static const maxLines = 30;
 
+  /// customerNote alanının backend sınırı.
+  static const noteMaxLength = 200;
+
   final List<CartLine> _lines = [];
+  String _note = '';
+
+  /// Siparişe eklenecek not (en fazla [noteMaxLength] karakter).
+  String get note => _note;
+
+  void setNote(String v) {
+    final next = v.length > noteMaxLength ? v.substring(0, noteMaxLength) : v;
+    if (next == _note) return;
+    _note = next;
+    notifyListeners();
+  }
 
   List<CartLine> get lines => List.unmodifiable(_lines);
   bool get isEmpty => _lines.isEmpty;
@@ -66,7 +80,10 @@ class Cart extends ChangeNotifier {
   CartLine? add(CartLine line) {
     final existing = _lines.where((l) => l.key == line.key).firstOrNull;
     if (existing != null) {
-      existing.quantity = (existing.quantity + line.quantity).clamp(1, maxQuantity);
+      existing.quantity = (existing.quantity + line.quantity).clamp(
+        1,
+        maxQuantity,
+      );
       notifyListeners();
       return existing;
     }
@@ -78,18 +95,21 @@ class Cart extends ChangeNotifier {
   }
 
   /// Varsayılan seçeneklerle tek dokunuşta ekleme (AI önerileri).
-  CartLine? addDefault(MenuItem item) => add(CartLine(
-        item: item,
-        size: item.defaultSize,
-        addOns: const [],
-        removed: const [],
-        quantity: 1,
-      ));
+  CartLine? addDefault(MenuItem item) => add(
+    CartLine(
+      item: item,
+      size: item.defaultSize,
+      addOns: const [],
+      removed: const [],
+      quantity: 1,
+    ),
+  );
 
   void setQuantity(CartLine line, int quantity) {
     if (!_lines.contains(line)) return;
     if (quantity <= 0) {
       _lines.remove(line);
+      if (_lines.isEmpty) _note = '';
     } else {
       line.quantity = quantity.clamp(1, maxQuantity);
     }
@@ -97,12 +117,15 @@ class Cart extends ChangeNotifier {
   }
 
   void remove(CartLine line) {
-    if (_lines.remove(line)) notifyListeners();
+    if (!_lines.remove(line)) return;
+    if (_lines.isEmpty) _note = '';
+    notifyListeners();
   }
 
   void clear() {
-    if (_lines.isEmpty) return;
+    if (_lines.isEmpty && _note.isEmpty) return;
     _lines.clear();
+    _note = '';
     notifyListeners();
   }
 }

@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-enum CustomerTab { menu, assistant, cart }
+enum CustomerTab { menu, assistant, orders, cart }
 
 /// Müşteri alt gezinme sekmesi; başka ekranlardan sekme değiştirmek için.
 class CustomerTabs extends ChangeNotifier {
