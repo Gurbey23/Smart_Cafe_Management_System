@@ -23,6 +23,7 @@ class CafeTable {
     required this.waiterAlertSent,
     required this.updatedAt,
     this.guestSessionId,
+    this.hasActiveOrder,
   });
 
   final int tableId;
@@ -41,6 +42,11 @@ class CafeTable {
   /// Yalnızca /api/tables/enter cevabında dolu gelir.
   final String? guestSessionId;
 
+  /// Backend henüz göndermiyor; eklenirse (`hasActiveOrder` ya da
+  /// `activeOrderCount`) garson ekranı "Masayı Boşalt"ı doğrudan buna göre
+  /// pasifleştirir. null = bilinmiyor.
+  final bool? hasActiveOrder;
+
   bool get hasRunningTimer => sessionExpiresAt != null;
 
   factory CafeTable.fromJson(Json j) => CafeTable(
@@ -55,5 +61,8 @@ class CafeTable {
         waiterAlertSent: j['waiterAlertSent'] == true,
         updatedAt: toDate(j['updatedAt']),
         guestSessionId: j['guestSessionId'] as String?,
+        hasActiveOrder: j['hasActiveOrder'] is bool
+            ? j['hasActiveOrder'] as bool
+            : (j['activeOrderCount'] is num ? (j['activeOrderCount'] as num) > 0 : null),
       );
 }

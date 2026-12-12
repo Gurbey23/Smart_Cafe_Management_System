@@ -12,6 +12,7 @@ import '../../../widgets/countdown.dart';
 import '../../../widgets/order_status.dart';
 import '../checkout/payment_screen.dart';
 import 'order_tracking_screen.dart';
+import '../../../state/menu_state.dart';
 
 /// Siparişlerim (Penpot my-orders, empty-my-order). Aktif sipariş varken
 /// yeni sipariş vermek serbest; her sipariş ayrı kartta takip edilir.
@@ -187,7 +188,7 @@ class _OrderCard extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '${i.quantity} × ${i.itemName}${i.selectedSize == null ? '' : ' · ${i.selectedSize}'}',
+                              '${i.quantity} × ${i.itemName}${i.selectedSize == null ? '' : ' · ${sizeLabel(i.selectedSize, context.watch<MenuState>().byId(i.itemId))}'}',
                               style: const TextStyle(
                                 fontWeight: FontWeight.w600,
                               ),

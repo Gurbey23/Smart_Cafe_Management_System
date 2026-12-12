@@ -228,3 +228,80 @@ Map<String, Object?> orderJson(int id, {required int tableId, required String cr
       'createdAt': createdAt,
       'items': [],
     };
+
+/// Garson uç noktalarını taklit eden durumlu sahte backend.
+/// T03 dolu + uyarılı (süre doldu), T05 dolu + READY sipariş, T08 dolu
+/// (sunucuda PREPARING sipariş var ama harita bunu göstermiyor), diğerleri boş.
+class WaiterBackend {
+  final Map<int, Map<String, Object?>> tables = {
+    for (var i = 1; i <= 12; i++)
+      i: {
+        'tableId': i,
+        'tableNumber': 'T${i.toString().padLeft(2, '0')}',
+        'capacity': const [1, 2, 6, 9].contains(i) ? 2 : 4,
+        'zone': 'Main seating',
+        'status': const [3, 5, 8].contains(i) ? 'OCCUPIED' : 'VACANT',
+        'active': true,
+        'sessionExpiresAt': i == 3 ? '2026-12-12T10:00:00Z' : null,
+        'remainingSeconds': i == 3 ? 0 : null,
+        'sessionExtended': i == 3,
+        'waiterAlertSent': i == 3,
+      },
+  };
+
+  /// Masada aktif (bloklayan) sipariş: T05 READY, T08 PREPARING.
+  final Map<int, String> activeOrders = {5: 'READY', 8: 'PREPARING'};
+  final List<int> served = [];
+  final List<int> vacated = [];
+
+  Map<String, Object?> get readyOrder => {
+        'orderId': 501,
+        'orderCode': 'SC-R501',
+        'tableId': 5,
+        'tableNumber': 'T05',
+        'status': 'READY',
+        'totalAmount': 425.0,
+        'customerNote': 'Extra napkins',
+        'readyAt': DateTime.now().toUtc().subtract(const Duration(minutes: 2)).toIso8601String(),
+        'items': [
+          {'itemId': 3, 'itemName': 'Cappuccino', 'quantity': 1, 'selectedSize': 'Medium', 'unitPrice': 245.0,
+           'lineTotal': 245.0, 'selectedAddOns': ['Oat Milk'], 'removedIngredients': ['Cinnamon']},
+          {'itemId': 10, 'itemName': 'San Sebastian Cheesecake', 'quantity': 1, 'selectedSize': null,
+           'unitPrice': 180.0, 'lineTotal': 180.0, 'selectedAddOns': [], 'removedIngredients': []},
+        ],
+      };
+
+  (int, Object?) handle(RequestOptions req) {
+    final p = req.path;
+    if (p == '/api/auth/login') {
+      return (200, {
+        'accessToken': 'jwt', 'expiresAt': '2099-01-01T00:00:00Z', 'userId': 4,
+        'fullName': 'Mehmet Efe', 'email': 'Mefe@smartcafe.com', 'role': 'WAITER',
+      });
+    }
+    if (p == '/api/tables/map') return (200, tables.values.toList());
+    if (p == '/api/waiter/alerts') {
+      return (200, tables.values.where((t) => t['waiterAlertSent'] == true && t['status'] == 'OCCUPIED').toList());
+    }
+    if (p == '/api/waiter/orders/ready') {
+      return (200, activeOrders[5] == 'READY' ? [readyOrder] : []);
+    }
+    final serve = RegExp(r'^/api/waiter/orders/(\d+)/serve$').firstMatch(p);
+    if (serve != null) {
+      served.add(int.parse(serve.group(1)!));
+      activeOrders.remove(5);
+      return (200, {...readyOrder, 'status': 'SERVED'});
+    }
+    final vacant = RegExp(r'^/api/waiter/tables/(\d+)/vacant$').firstMatch(p);
+    if (vacant != null) {
+      final id = int.parse(vacant.group(1)!);
+      if (activeOrders.containsKey(id)) {
+        return (409, apiError(409, 'Masada aktif veya ödeme bekleyen sipariş varken masa boşaltılamaz.'));
+      }
+      vacated.add(id);
+      tables[id]!..['status'] = 'VACANT'..['waiterAlertSent'] = false..['sessionExpiresAt'] = null;
+      return (200, tables[id]);
+    }
+    return (404, apiError(404, 'not found'));
+  }
+}

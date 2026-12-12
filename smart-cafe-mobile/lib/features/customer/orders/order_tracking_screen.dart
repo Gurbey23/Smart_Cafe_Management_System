@@ -8,12 +8,13 @@ import '../../../state/customer_tabs.dart';
 import '../../../state/orders_state.dart';
 import '../../../widgets/order_status.dart';
 import '../customer_top_bar.dart';
+import '../../../state/menu_state.dart';
 
 /// "1 Cappuccino (Medium) · 1 Iced Oat Latte"
-String itemsSummary(Order o) => o.items
+String itemsSummary(Order o, MenuState menu) => o.items
     .map(
       (i) =>
-          '${i.quantity} ${i.itemName}${i.selectedSize == null ? '' : ' (${i.selectedSize})'}',
+          '${i.quantity} ${i.itemName}${i.selectedSize == null ? '' : ' (${sizeLabel(i.selectedSize, menu.byId(i.itemId))})'}',
     )
     .join(' · ');
 
@@ -98,7 +99,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        itemsSummary(order),
+                        itemsSummary(order, context.watch<MenuState>()),
                         style: const TextStyle(color: AppColors.stone),
                       ),
                       const SizedBox(height: 10),

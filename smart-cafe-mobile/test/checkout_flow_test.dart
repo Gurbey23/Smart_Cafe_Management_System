@@ -47,7 +47,11 @@ void main() {
     expect(backend.lastCreate!['customerNote'], 'Less ice');
     final timer = tester.widget<Container>(find.byKey(const Key('payment-timer')));
     expect((timer.decoration as BoxDecoration).color, AppColors.amberBg);
-    expect(find.textContaining('04:5'), findsOneWidget);
+    // 5 dk'dan geri sayıyor (gerçek saatle birkaç sn geçmiş olabilir).
+    expect(
+      find.byWidgetPredicate((w) => w is Text && RegExp(r'^(05:00|04:[0-5]\d)$').hasMatch(w.data ?? '')),
+      findsOneWidget,
+    );
     expect(find.text('Pay ₺180'), findsOneWidget);
 
     // Geçersiz (Luhn) kart istemcide yakalanır, istek gitmez

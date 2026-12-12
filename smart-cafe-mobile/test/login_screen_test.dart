@@ -33,7 +33,7 @@ void main() {
   });
 
   testWidgets('başarılı girişte garson ana ekranına geçilir', (tester) async {
-    await pumpApp(
+    final d = await pumpApp(
       tester,
       (_) => (200, {
             'accessToken': 'jwt',
@@ -46,10 +46,15 @@ void main() {
     );
     await openLoginAndSubmit(tester, 'waiter123');
 
-    final hello = find.text('Hello, Mehmet Efe');
+    final hello = find.textContaining('Hello, Mehmet Efe');
     await waitFor(tester, hello);
-    await tester.pumpAndSettle();
+    await settle(tester);
+    expect(find.text('Floor service'), findsOneWidget);
     expect(hello, findsOneWidget);
     expect(find.text('Staff login'), findsNothing);
+
+    d.scope.dispose();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
   });
 }
