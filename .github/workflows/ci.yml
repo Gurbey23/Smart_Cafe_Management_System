@@ -55,7 +55,13 @@ jobs:
           TEST_DB_URL: jdbc:postgresql://localhost:5432/smartcafe_test
           TEST_DB_USERNAME: smartcafe
           TEST_DB_PASSWORD: smartcafe
-        run: mvn clean test
+        run: |
+          for i in 1 2 3; do
+            mvn -B clean test -Dmaven.wagon.http.retryHandler.count=5 -Daether.connector.http.retryHandler.count=5 && exit 0
+            echo "Maven Central gecici rate-limit (429) verdi, 15 saniye sonra tekrar deneniyor ($i/3)..."
+            sleep 15
+          done
+          exit 1
 
   frontend-web-build:
     name: React Web Build Check (Safiye)
