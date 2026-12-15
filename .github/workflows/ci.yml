@@ -1,18 +1,14 @@
-git push -u origin fix/ci-mobile-path
-cat << 'EOF' > .github/workflows/ci.yml
 name: Smart Cafe CI Pipeline
 
 on:
   push:
     branches:
       - main
-      - feature/spring-boot-backend
-      - feature/ci-and-tests
       - 'feature/**'
+      - 'fix/**'
   pull_request:
     branches:
       - main
-      - feature/spring-boot-backend
 
 jobs:
   backend-tests:
