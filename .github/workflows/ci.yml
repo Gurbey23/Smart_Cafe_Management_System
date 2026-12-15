@@ -1,3 +1,5 @@
+git push -u origin fix/ci-mobile-path
+cat << 'EOF' > .github/workflows/ci.yml
 name: Smart Cafe CI Pipeline
 
 on:
@@ -93,11 +95,11 @@ jobs:
       - name: Check if Mobile Directory Exists
         id: check_mobile
         run: |
-          if [ -f "mobile/pubspec.yaml" ]; then
+          if [ -f "smart-cafe-mobile/pubspec.yaml" ]; then
             echo "exists=true" >> $GITHUB_OUTPUT
           else
             echo "exists=false" >> $GITHUB_OUTPUT
-            echo "mobile klasoru henuz eklenmemis, adim atlaniyor."
+            echo "smart-cafe-mobile klasoru henuz eklenmemis, adim atlaniyor."
           fi
 
       - name: Set up Flutter
@@ -106,10 +108,11 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Analyze and Build Flutter App
+      - name: Analyze, Test and Build Flutter App
         if: steps.check_mobile.outputs.exists == 'true'
-        working-directory: mobile
+        working-directory: smart-cafe-mobile
         run: |
           flutter pub get
           flutter analyze
+          flutter test
           flutter build apk --debug
