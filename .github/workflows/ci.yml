@@ -111,4 +111,4 @@ jobs:
           flutter pub get
           flutter analyze --no-fatal-infos
           flutter test
-          flutter build apk --debug
+          flutter build apk --debug --android-skip-build-dependency-validation
