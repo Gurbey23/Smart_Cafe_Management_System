@@ -255,9 +255,9 @@ INSERT INTO menu_item (name, category, price, description, calories, ingredients
  '["Ice", "Mint Leaves", "Sugar Syrup"]'::jsonb, 20, 5, TRUE),
 
 ('San Sebastian Cheesecake', 'Desserts', 275.00,
- 'Caramelized Basque-style cheesecake with a creamy center.', 320,
- 'Cream cheese, fresh heavy cream, eggs, granulated sugar, wheat flour, vanilla extract.',
- '[]'::jsonb, 3, 5, TRUE),
+ 'Caramelized Basque-style cheesecake with a creamy center, served with warm milk chocolate sauce.', 390,
+ 'Cream cheese, fresh heavy cream, eggs, granulated sugar, wheat flour, vanilla extract, milk chocolate sauce (cocoa, milk powder, sugar, soy lecithin).',
+ '["Chocolate Sauce"]'::jsonb, 3, 5, TRUE),
 ('Almond Croissant', 'Bakery', 195.00,
  'Flaky butter croissant filled with almond cream and toasted slices.', 340,
  'Wheat flour, butter, almond flour, sliced almonds, yeast, sugar, eggs.',
@@ -308,7 +308,7 @@ JOIN allergen a ON (
     OR
     (m.name IN ('Almond Croissant', 'Hazelnut Brownie', 'Basil Mozzarella Sandwich') AND a.badge_code = 'TREE_NUTS')
     OR
-    (m.name IN ('Iced Soy Latte', 'Hazelnut Brownie', 'Soy Glazed Veggie Wrap') AND a.badge_code = 'SOY')
+    (m.name IN ('Iced Soy Latte', 'San Sebastian Cheesecake', 'Hazelnut Brownie', 'Soy Glazed Veggie Wrap') AND a.badge_code = 'SOY')
     OR
     (m.name IN ('Peanut Butter Cookie', 'Peanut Butter Oat Bar') AND a.badge_code = 'PEANUTS')
 );
