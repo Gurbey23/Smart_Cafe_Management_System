@@ -350,3 +350,24 @@ CROSS JOIN (VALUES
     ('M', 'Double', 35.00, FALSE)
 ) AS v(size_code, size_label, price_delta, is_default)
 WHERE m.name = 'Espresso';
+UPDATE menu_item SET image_url = CASE name
+    WHEN 'Espresso' THEN '/images/menu/espresso.jpeg'
+    WHEN 'Classic Latte' THEN '/images/menu/cafe_latte.jpeg'
+    WHEN 'Cappuccino' THEN '/images/menu/cappucino.jpeg'
+    WHEN 'Americano' THEN '/images/menu/americano.jpeg'
+    WHEN 'Iced Oat Latte' THEN '/images/menu/iced_oat_latte.jpeg'
+    WHEN 'Iced Caramel Macchiato' THEN '/images/menu/caramel_machiatto.jpeg'
+    WHEN 'Matcha Latte' THEN '/images/menu/matcha_latte.jpeg'
+    WHEN 'Iced Soy Latte' THEN '/images/menu/iced_soy_latte.jpeg'
+    WHEN 'Lemonade & Mint' THEN '/images/menu/lemonade_mint.jpeg'
+    WHEN 'San Sebastian Cheesecake' THEN '/images/menu/san_sebastian_cheesecake.jpeg'
+    WHEN 'Almond Croissant' THEN '/images/menu/almond_croissant.jpeg'
+    WHEN 'Chia Pudding' THEN '/images/menu/chia_pudding.jpeg'
+    WHEN 'Hazelnut Brownie' THEN '/images/menu/hazelnut_brownie.jpeg'
+    WHEN 'Cinnamon Roll' THEN '/images/menu/cinnamon_roll.jpeg'
+    WHEN 'Peanut Butter Cookie' THEN '/images/menu/peanut_butter_cookie.jpeg'
+    WHEN 'Peanut Butter Oat Bar' THEN '/images/menu/peanut_butter_oat_bar.jpeg'
+    WHEN 'Cheese Toastie' THEN '/images/menu/cheese_toastie.jpeg'
+    WHEN 'Basil Mozzarella Sandwich' THEN '/images/menu/fresh_basil_mozzarella_sandwich.jpeg'
+    WHEN 'Soy Glazed Veggie Wrap' THEN '/images/menu/soy_glazed_veggie_wrap.jpeg'
+END;
