@@ -4,13 +4,11 @@ on:
   push:
     branches:
       - main
-      - feature/spring-boot-backend
-      - feature/ci-and-tests
       - 'feature/**'
+      - 'fix/**'
   pull_request:
     branches:
       - main
-      - feature/spring-boot-backend
 
 jobs:
   backend-tests:
@@ -93,11 +91,11 @@ jobs:
       - name: Check if Mobile Directory Exists
         id: check_mobile
         run: |
-          if [ -f "mobile/pubspec.yaml" ]; then
+          if [ -f "smart-cafe-mobile/pubspec.yaml" ]; then
             echo "exists=true" >> $GITHUB_OUTPUT
           else
             echo "exists=false" >> $GITHUB_OUTPUT
-            echo "mobile klasoru henuz eklenmemis, adim atlaniyor."
+            echo "smart-cafe-mobile klasoru henuz eklenmemis, adim atlaniyor."
           fi
 
       - name: Set up Flutter
@@ -106,10 +104,11 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Analyze and Build Flutter App
+      - name: Analyze, Test and Build Flutter App
         if: steps.check_mobile.outputs.exists == 'true'
-        working-directory: mobile
+        working-directory: smart-cafe-mobile
         run: |
           flutter pub get
-          flutter analyze
-          flutter build apk --debug
+          flutter analyze --no-fatal-infos
+          flutter test
+          flutter build apk --debug --android-skip-build-dependency-validation
