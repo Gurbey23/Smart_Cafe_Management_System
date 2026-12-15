@@ -10,3 +10,9 @@ app:
     order-expiration-ms: 3600000
     table-alert-ms: 3600000
     initial-delay-ms: 3600000
+  ai:
+    llm:
+      cloud:
+        enabled: false
+      ollama:
+        enabled: false

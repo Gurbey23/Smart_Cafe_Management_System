@@ -68,7 +68,20 @@ app:
   ai:
     provider: rule-based          # Birce: "cloud" / "ollama" implementations of LlmClient plug in here
     max-recommendations: 3
-
+    llm:
+      total-budget-ms: 6000
+      cloud:
+        enabled: true
+        base-url: https://api.groq.com/openai/v1
+        api-key: ${GROQ_API_KEY:}
+        model: qwen/qwen3.8-27b
+        timeout-ms: 4000
+        max-tokens: 300
+      ollama:
+        enabled: true
+        base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+        model: llama3.2:1b
+        max-tokens: 200
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
