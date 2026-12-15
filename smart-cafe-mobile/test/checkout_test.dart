@@ -99,6 +99,33 @@ void main() {
       d.scope.dispose();
     });
 
+    test('sipariş verilirken yolda olan eski yoklama cevabı yeni siparişi silmez', () async {
+      // Yoklama (GET /api/orders) sipariş oluşmadan ÖNCE hesaplanır ama
+      // sipariş oluştuktan SONRA gelir: yeni sipariş kaybolmamalı.
+      final backend = CafeBackend();
+      final d = await buildDeps(
+        backend.handle,
+        delay: (req) => req.path == '/api/orders' && req.method == 'GET'
+            ? const Duration(milliseconds: 200)
+            : null,
+      );
+      await d.table.enterWithCode('2615');
+      d.scope.cart.addDefault(item(3));
+
+      final stalePoll = d.scope.orders.refresh(); // boş liste yolda
+      final order = await d.scope.orders.placeOrder();
+      await stalePoll;
+
+      expect(d.scope.orders.byId(order.orderId), isNotNull);
+      expect(d.scope.orders.awaitingPayment?.orderId, order.orderId);
+
+      // Sonraki yoklama sunucunun güncel listesini olduğu gibi alır.
+      backend.orders.single['status'] = 'CANCELLED';
+      await d.scope.orders.refresh();
+      expect(d.scope.orders.byId(order.orderId)!.status, OrderStatus.cancelled);
+      d.scope.dispose();
+    });
+
     test('iptal: sipariş CANCELLED, sepet olduğu gibi kalır', () async {
       final backend = CafeBackend();
       final d = await buildDeps(backend.handle);

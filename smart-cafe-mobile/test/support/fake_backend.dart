@@ -7,9 +7,13 @@ typedef FakeHandler = (int, Object?) Function(RequestOptions req);
 
 /// Dio için sahte HTTP adaptörü: gerçek backend olmadan istek/cevap testi.
 class FakeBackend implements HttpClientAdapter {
-  FakeBackend(this.handler);
+  FakeBackend(this.handler, {this.delay});
 
   final FakeHandler handler;
+
+  /// Cevap içeriği istek anında hesaplanır, [delay] kadar sonra teslim edilir
+  /// (yavaş ağ / yarış durumu denemeleri için).
+  final Duration? Function(RequestOptions req)? delay;
   final List<RequestOptions> requests = [];
 
   Dio dio() => Dio(BaseOptions(baseUrl: 'http://test')..contentType = 'application/json')
@@ -23,6 +27,8 @@ class FakeBackend implements HttpClientAdapter {
   ) async {
     requests.add(options);
     final (status, body) = handler(options);
+    final wait = delay?.call(options);
+    if (wait != null) await Future<void>.delayed(wait);
     if (status == 0) {
       throw DioException.connectionError(
           requestOptions: options, reason: 'offline');

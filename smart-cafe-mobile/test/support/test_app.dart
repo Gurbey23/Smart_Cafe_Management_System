@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -25,10 +26,11 @@ class TestDeps {
 
 Future<TestDeps> buildDeps(
   FakeHandler h, {
+  Duration? Function(RequestOptions req)? delay,
   Duration pollEvery = const Duration(hours: 1),
   DateTime Function()? clock,
 }) async {
-  final backend = FakeBackend(h);
+  final backend = FakeBackend(h, delay: delay);
   final scope = await AppScope.create(
     SessionStore(await SharedPreferences.getInstance()),
     client: (app) => ApiClient(readToken: () => app.staffToken, dio: backend.dio()),
@@ -56,13 +58,26 @@ Future<void> settle(WidgetTester tester) async {
   }
 }
 
-/// [until] görünene kadar (en fazla ~5 sn test saati) bekler.
-Future<void> waitFor(WidgetTester tester, Finder until) async {
-  for (var i = 0; i < 100 && until.evaluate().isEmpty; i++) {
+/// [until] görünene kadar bekler; görünmezse açık bir hatayla düşer.
+///
+/// Sınır gerçek saatle (varsayılan 15 sn) konur, adım sayısıyla değil:
+/// yavaş CI makinesinde (GitHub runner) sahte backend'in cevabı yerelden
+/// çok daha geç gelebiliyor. Hızlı makinede bulununca hemen çıkar.
+Future<void> waitFor(
+  WidgetTester tester,
+  Finder until, {
+  Duration timeout = const Duration(seconds: 15),
+}) async {
+  final watch = Stopwatch()..start();
+  while (until.evaluate().isEmpty) {
+    if (watch.elapsed > timeout) {
+      fail('waitFor: ${timeout.inSeconds} sn içinde bulunamadı: $until');
+    }
     // İstek ya test saatinde (dokunuşla başlayan) ya da gerçek saatte
-    // (runAsync içinde başlayan) ilerler; ikisini de ilerlet.
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
-    await tester.pump(const Duration(milliseconds: 50));
+    // (runAsync içinde başlayan) ilerler; ikisini de ilerlet. Test saati
+    // küçük adımlarla ilerler ki sayaçlar gereksiz yere akmasın.
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+    await tester.pump(const Duration(milliseconds: 20));
   }
   await tester.pump();
 }

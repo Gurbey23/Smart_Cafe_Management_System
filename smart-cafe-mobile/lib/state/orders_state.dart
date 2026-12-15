@@ -94,17 +94,35 @@ class OrdersState extends ChangeNotifier {
   void reset() {
     stop();
     _orders = const [];
+    _touchedAt.clear();
     _orderedLines.clear();
     _error = null;
     _placing = false;
     notifyListeners();
   }
 
+  /// Yerel değişiklik sayacı: yolda olan yoklama cevabı, istek gittikten
+  /// sonra yerelde eklenen/değişen siparişleri (ör. az önce verilen
+  /// sipariş) ezmesin diye.
+  int _seq = 0;
+  final Map<int, int> _touchedAt = {};
+
   Future<void> refresh() async {
     final guest = _app.guestSessionId;
     if (guest.isEmpty) return;
+    final startedAt = _seq;
     try {
-      _orders = await _api.getGuestOrders(guest);
+      final fromServer = await _api.getGuestOrders(guest);
+      final newer = {
+        for (final e in _touchedAt.entries)
+          if (e.value > startedAt) e.key,
+      };
+      _orders = [
+        ..._orders.where((o) => newer.contains(o.orderId)),
+        ...fromServer.where((o) => !newer.contains(o.orderId)),
+      ];
+      // Bu istekten önceki değişiklikleri sunucu artık içeriyor.
+      _touchedAt.removeWhere((_, seq) => seq <= startedAt);
       _error = null;
       notifyListeners();
     } on ApiException catch (e) {
@@ -114,6 +132,7 @@ class OrdersState extends ChangeNotifier {
   }
 
   void _upsert(Order o) {
+    _touchedAt[o.orderId] = ++_seq;
     _orders = [o, ..._orders.where((x) => x.orderId != o.orderId)];
     notifyListeners();
   }
