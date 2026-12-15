@@ -64,7 +64,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/login").permitAll()
                         .requestMatchers("/api/tables/enter", "/api/tables/*/extend", "/api/tables/map", "/api/tables/*").permitAll()
                         .requestMatchers("/api/menu/**", "/api/orders/**", "/api/payments/**", "/api/ai/**").permitAll()
-                        .requestMatchers("/uploads/**", "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
+                        .requestMatchers("/uploads/**", "/images/**", "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("MANAGER")
                         .requestMatchers("/api/barista/**").hasAnyRole("BARISTA", "MANAGER")
