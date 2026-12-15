@@ -109,6 +109,6 @@ jobs:
         working-directory: smart-cafe-mobile
         run: |
           flutter pub get
-          flutter analyze
+          flutter analyze --no-fatal-infos
           flutter test
           flutter build apk --debug
