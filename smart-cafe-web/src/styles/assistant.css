@@ -1,0 +1,132 @@
+.allergen-modal {
+  max-width: 520px;
+}
+
+.allergen-description {
+  display: block;
+  color: #786b60;
+  font-size: 12px;
+  margin-top: 5px;
+  line-height: 1.5;
+}
+
+.allergy-warning {
+  background: #fef3c7;
+  color: #b45309;
+  padding: 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.assistant-layout {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.assistant-card {
+  min-height: 550px;
+}
+
+.preferences {
+  margin: 16px 0;
+}
+
+.suggestion-button {
+  width: 100%;
+  margin-top: 10px;
+  text-align: left;
+}
+
+.chat-messages {
+  min-height: 300px;
+  max-height: 450px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 12px 0;
+}
+
+.chat-bubble {
+  max-width: 85%;
+  padding: 16px;
+  border-radius: 12px;
+  line-height: 1.6;
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-bubble.assistant {
+  align-self: flex-start;
+  background: #efe2d5;
+  color: #493326;
+}
+
+.chat-bubble.user {
+  align-self: flex-end;
+  background: #e7f5ed;
+  color: #216647;
+}
+
+.chat-form {
+  display: flex;
+  gap: 12px;
+  padding-top: 20px;
+  border-top: 1px solid #dfd3c3;
+  margin-top: 20px;
+}
+
+.chat-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 14px;
+  background: white;
+  border: 1px solid #dfd3c3;
+  border-radius: 8px;
+  color: #493326;
+}
+
+.chat-form button {
+  background: #493326;
+  border: none;
+  color: white;
+  border-radius: 8px;
+  padding: 12px 24px;
+  cursor: pointer;
+}
+
+.chat-form button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.recommendation-list {
+  border-top: 1px solid #dfd3c3;
+  margin-top: 16px;
+}
+
+.recommendation-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px;
+  margin: 10px 0;
+  border: 1px solid #dfd3c3;
+  border-radius: 8px;
+}
+
+.recommendation-item p {
+  margin: 6px 0 0;
+}
+
+@media (max-width: 850px) {
+  .assistant-layout {
+    grid-template-columns: 1fr;
+  }
+}
