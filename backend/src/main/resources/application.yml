@@ -18,6 +18,11 @@ spring:
           time_zone: UTC
         default_batch_fetch_size: 50
         format_sql: false
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          max-age: 7d
   sql:
     init:
       mode: never
@@ -56,6 +61,9 @@ app:
       - capacitor://localhost
       - ionic://localhost
       - exp://*                    # Expo (React Native) dev client
+      - https://*.vercel.app
+      - https://*.onrender.com
+      - https://*.trycloudflare.com
   table:
     session-minutes: 5
     extension-minutes: 3
