@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +28,7 @@ public class AiAssistantService {
     private final CafeTableRepository cafeTableRepository;
     private final AiChatLogRepository aiChatLogRepository;
     private final AllergenSafetyFilter allergenSafetyFilter;
+    private final AllergenMentionDetector allergenMentionDetector;
     private final LlmClient llmClient;
     private final Clock clock;
 
@@ -35,7 +37,12 @@ public class AiAssistantService {
         CafeTable table = cafeTableRepository.findById(request.tableId())
                 .orElseThrow(() -> new ResourceNotFoundException("Table not found: " + request.tableId()));
 
-        List<String> normalizedAllergens = allergenSafetyFilter.normalizeAllergens(request.selectedAllergens());
+        List<String> requestedAllergens = new ArrayList<>();
+        if (request.selectedAllergens() != null) {
+            requestedAllergens.addAll(request.selectedAllergens());
+        }
+        requestedAllergens.addAll(allergenMentionDetector.detect(request.query()));
+        List<String> normalizedAllergens = allergenSafetyFilter.normalizeAllergens(requestedAllergens);
         List<MenuItem> safeItems = allergenSafetyFilter.filterSafeOrderableItems(normalizedAllergens);
 
         Map<Integer, MenuItem> safeById = safeItems.stream()
