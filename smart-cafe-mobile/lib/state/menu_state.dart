@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../core/api/api_exception.dart';
 import '../core/api/smart_cafe_api.dart';
-import '../core/format.dart';
+import '../core/menu_search.dart';
 import '../models/menu.dart';
 
 /// GET /api/menu (+ alerjen dışlama) ve menü ekranının filtreleri.
@@ -38,15 +38,10 @@ class MenuState extends ChangeNotifier {
 
   /// Ekranda gösterilecek ürünler.
   List<MenuItem> get visibleItems {
-    final q = _query.trim().toLowerCase();
-    return _items.where((m) {
-      if (_category != null && m.category != _category) return false;
-      if (q.isEmpty) return true;
-      return m.name.toLowerCase().contains(q) ||
-          m.description.toLowerCase().contains(q) ||
-          m.category.toLowerCase().contains(q) ||
-          categoryLabel(m.category).toLowerCase().contains(q);
-    }).toList();
+    final inCategory = _category == null
+        ? _items
+        : _items.where((m) => m.category == _category).toList();
+    return searchMenu(inCategory, _query);
   }
 
   MenuItem? byId(int id) => _items.where((m) => m.itemId == id).firstOrNull;
