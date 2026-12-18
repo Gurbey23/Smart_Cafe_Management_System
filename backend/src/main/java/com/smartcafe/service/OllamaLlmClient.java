@@ -33,6 +33,9 @@ public class OllamaLlmClient implements LlmProvider {
             .build();
 
     // YENİ: Ollama'yı yalnızca itemIds listesi döndürmeye zorlayan JSON şeması
+    // Lightweight retrieval: the 1B model only sees the most relevant items for the question.
+    private static final int MAX_CONTEXT_ITEMS = 6;
+
     private static final Map<String, Object> ITEM_IDS_SCHEMA = Map.of(
             "type", "object",
             "properties", Map.of(
@@ -56,6 +59,11 @@ public class OllamaLlmClient implements LlmProvider {
     @Override
     public boolean trustReplyText() {
         return false;
+    }
+
+    @Override
+    public int maxContextItems() {
+        return MAX_CONTEXT_ITEMS;
     }
 
     @Override
