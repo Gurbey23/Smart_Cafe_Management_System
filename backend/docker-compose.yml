@@ -16,6 +16,7 @@ services:
       # Runs only on the very first start (empty volume), in alphabetical order.
       - ./docker/initdb/00-create-test-db.sql:/docker-entrypoint-initdb.d/00-create-test-db.sql:ro
       - ./smartcafe_init.sql:/docker-entrypoint-initdb.d/01-smartcafe_init.sql:ro
+      - ./docker/initdb/02-seed-test-db.sh:/docker-entrypoint-initdb.d/02-seed-test-db.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U smartcafe -d smartcafe"]
       interval: 5s
