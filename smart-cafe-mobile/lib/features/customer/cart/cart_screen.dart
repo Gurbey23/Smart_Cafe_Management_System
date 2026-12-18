@@ -320,7 +320,8 @@ class _NoteField extends StatelessWidget {
           key: const Key('note-input'),
           controller: controller,
           onChanged: onChanged,
-          minLines: 2,
+          // Sabit yükseklik: yazdıkça büyümez, uzun not alanın içinde kayar.
+          minLines: 4,
           maxLines: 4,
           // Backend Java karakteriyle (UTF-16) sayar; Dart String.length de
           // UTF-16'dır, bu yüzden sınır burada da aynı birimle uygulanır.
