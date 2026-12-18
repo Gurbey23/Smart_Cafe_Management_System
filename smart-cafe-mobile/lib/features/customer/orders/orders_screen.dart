@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/api/smart_cafe_api.dart';
 import '../../../core/format.dart';
 import '../../../core/table_timer.dart';
 import '../../../core/theme.dart';
@@ -74,6 +73,8 @@ class _OrderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final awaiting = order.status == OrderStatus.underReview;
+    final ordersState = context.watch<OrdersState>();
+    final limit = ordersState.payLimit(order.orderId);
     final tracked = order.status.trackingStep >= 0;
     final count = order.items.fold<int>(0, (n, i) => n + i.quantity);
 
@@ -132,12 +133,12 @@ class _OrderCard extends StatelessWidget {
                 const SizedBox(height: 10),
                 OrderProgressBar(status: order.status),
               ],
-              if (awaiting && order.expiresAt != null) ...[
+              if (awaiting && limit != null) ...[
                 const SizedBox(height: 12),
                 Countdown(
-                  until: order.expiresAt!,
-                  clock: context.read<SmartCafeApi>().clock,
-                  onExpired: context.read<OrdersState>().refresh,
+                  until: limit.until,
+                  now: ordersState.now,
+                  onExpired: ordersState.refresh,
                   builder: (context, r) => Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,

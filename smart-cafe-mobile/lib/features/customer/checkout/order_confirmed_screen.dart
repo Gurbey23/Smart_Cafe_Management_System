@@ -17,78 +17,83 @@ class OrderConfirmedScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: const CustomerTopBar(showBack: true),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text('Order confirmed', style: AppTheme.display(28)),
-          Text(
-            'Order ${receipt.orderCode} · Table ${receipt.tableNumber}',
-            style: const TextStyle(color: AppColors.stone),
-          ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
-            decoration: BoxDecoration(
-              color: AppColors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.sand),
+      body: WithTableBanner(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text('Order confirmed', style: AppTheme.display(28)),
+            Text(
+              'Order ${receipt.orderCode} · Table ${receipt.tableNumber}',
+              style: const TextStyle(color: AppColors.stone),
             ),
-            child: Column(
-              children: [
-                const Icon(
-                  Icons.check_circle_outline,
-                  color: AppColors.success,
-                  size: 56,
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Payment successful',
-                  style: TextStyle(
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
+              decoration: BoxDecoration(
+                color: AppColors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.sand),
+              ),
+              child: Column(
+                children: [
+                  const Icon(
+                    Icons.check_circle_outline,
                     color: AppColors.success,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
+                    size: 56,
                   ),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Your order has been sent to the barista.',
-                  style: TextStyle(color: AppColors.stone),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  formatPrice(receipt.amount),
-                  style: const TextStyle(
-                    fontSize: 32,
-                    fontWeight: FontWeight.w800,
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Payment successful',
+                    style: TextStyle(
+                      color: AppColors.success,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Paid · ${receipt.maskedCard}',
-                  style: const TextStyle(color: AppColors.stone, fontSize: 13),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-          FilledButton(
-            key: const Key('track-order'),
-            onPressed: () => Navigator.of(context).pushReplacement(
-              MaterialPageRoute(
-                builder: (_) => OrderTrackingScreen(orderId: receipt.orderId),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Your order has been sent to the barista.',
+                    style: TextStyle(color: AppColors.stone),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    formatPrice(receipt.amount),
+                    style: const TextStyle(
+                      fontSize: 32,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Paid · ${receipt.maskedCard}',
+                    style: const TextStyle(
+                      color: AppColors.stone,
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
               ),
             ),
-            child: const Text('Track order'),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton(
-            onPressed: () {
-              context.read<CustomerTabs>().go(CustomerTab.menu);
-              Navigator.of(context).popUntil((r) => r.isFirst);
-            },
-            child: const Text('Back to menu'),
-          ),
-        ],
+            const SizedBox(height: 24),
+            FilledButton(
+              key: const Key('track-order'),
+              onPressed: () => Navigator.of(context).pushReplacement(
+                MaterialPageRoute(
+                  builder: (_) => OrderTrackingScreen(orderId: receipt.orderId),
+                ),
+              ),
+              child: const Text('Track order'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: () {
+                context.read<CustomerTabs>().go(CustomerTab.menu);
+                Navigator.of(context).popUntil((r) => r.isFirst);
+              },
+              child: const Text('Back to menu'),
+            ),
+          ],
+        ),
       ),
     );
   }

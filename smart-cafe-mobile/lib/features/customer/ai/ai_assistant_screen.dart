@@ -337,18 +337,45 @@ class _RecommendationCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
+              // Ad üstte, fiyat görselin alt hizasında: ad bir ya da iki
+              // satır da olsa fiyatlar her kartta aynı yükseklikte durur.
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                    if (item != null)
-                      Text('${item!.calories} kcal',
-                          style: const TextStyle(color: AppColors.stone, fontSize: 12)),
-                    if (price != null)
-                      Text(formatPrice(price),
-                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                  ],
+                child: SizedBox(
+                  height: 72,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, height: 1.2),
+                      ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          if (price != null)
+                            Text(
+                              formatPrice(price),
+                              key: Key('ai-price-$itemId'),
+                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, height: 1.2),
+                            ),
+                          if (price != null && item != null) const SizedBox(width: 8),
+                          if (item != null)
+                            Flexible(
+                              child: Text(
+                                '${item!.calories} kcal',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: AppColors.stone, fontSize: 12),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
               FilledButton.icon(

@@ -2,21 +2,19 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
-import '../core/server_clock.dart';
-
-/// Sunucu zamanına ([until]) kalan süreyi saniyede birkaç kez yeniden çizer.
-/// Süre bittiğinde [onExpired] bir kez çağrılır.
+/// [until] anına (cihaz saatiyle) kalan süreyi saniyede birkaç kez yeniden
+/// çizer. Süre bittiğinde [onExpired] bir kez çağrılır.
 class Countdown extends StatefulWidget {
   const Countdown({
     super.key,
     required this.until,
-    required this.clock,
     required this.builder,
+    this.now = DateTime.now,
     this.onExpired,
   });
 
   final DateTime until;
-  final ServerClock clock;
+  final DateTime Function() now;
   final Widget Function(BuildContext context, Duration remaining) builder;
   final VoidCallback? onExpired;
 
@@ -29,7 +27,7 @@ class _CountdownState extends State<Countdown> {
   bool _fired = false;
 
   Duration get _remaining {
-    final r = widget.clock.until(widget.until);
+    final r = widget.until.difference(widget.now());
     return r.isNegative ? Duration.zero : r;
   }
 

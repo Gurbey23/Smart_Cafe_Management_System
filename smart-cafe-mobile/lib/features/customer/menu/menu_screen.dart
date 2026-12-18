@@ -91,7 +91,7 @@ class _MenuScreenState extends State<MenuScreen> {
                   ),
                   for (final c in menu.categories)
                     _Chip(
-                      label: c,
+                      label: categoryLabel(c),
                       selected: menu.category == c,
                       onTap: () => menu.setCategory(menu.category == c ? null : c),
                     ),

@@ -181,17 +181,15 @@ class _ExtendButton extends StatelessWidget {
   }
 }
 
-/// Süre dolunca üst barın altında görünen kırmızı bilgi şeridi.
-/// Sipariş vermeye engel değil; backend süre dolsa da siparişe izin veriyor.
+/// Masa süresi (otomatik +3 dk dahil) bitince üst barın altında görünen
+/// kırmızı şerit. Sipariş ve ödeme bu andan sonra kapalıdır.
 class TableExpiredBanner extends StatelessWidget {
   const TableExpiredBanner({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final expired = context.select<TableSession, bool>(
-      (s) => s.phase == TimerPhase.expired,
-    );
-    if (!expired) return const SizedBox.shrink();
+    final up = context.select<TableSession, bool>((s) => s.timeUp);
+    if (!up) return const SizedBox.shrink();
     return Container(
       key: const Key('expired-banner'),
       width: double.infinity,
@@ -201,9 +199,26 @@ class TableExpiredBanner extends StatelessWidget {
         border: Border(left: BorderSide(color: AppColors.alertFg, width: 4)),
       ),
       child: const Text(
-        'Table time is up. Your waiter has been notified.',
+        'Table time is up, so ordering is closed. Your waiter has been notified.',
         style: TextStyle(color: AppColors.alertFg, fontWeight: FontWeight.w600),
       ),
     );
   }
+}
+
+/// Şeridi üstüne açılan her müşteri sayfasında da üst barın hemen altına
+/// koyar; böylece sayfa geçişlerinde alttaki sayfanın şeridi bir anlığına
+/// görünüp kaybolmaz, her ekranda aynı yerde durur.
+class WithTableBanner extends StatelessWidget {
+  const WithTableBanner({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const TableExpiredBanner(),
+      Expanded(child: child),
+    ],
+  );
 }

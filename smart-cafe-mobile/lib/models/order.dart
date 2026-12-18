@@ -75,6 +75,7 @@ class Order {
     required this.customerNote,
     required this.createdAt,
     required this.expiresAt,
+    this.remainingSeconds,
     required this.paidAt,
     required this.preparingAt,
     required this.readyAt,
@@ -95,6 +96,11 @@ class Order {
 
   /// UNDER_REVIEW ödeme son anı (5 dk).
   final DateTime? expiresAt;
+
+  /// Cevap anında ödeme süresinden kalan saniye (sunucu hesaplar). Geri
+  /// sayım buna göre kurulur: telefonun saati sunucudan farklı olsa da
+  /// sayaç tam 05:00'ten başlar.
+  final int? remainingSeconds;
   final DateTime? paidAt;
   final DateTime? preparingAt;
   final DateTime? readyAt;
@@ -113,11 +119,34 @@ class Order {
         customerNote: j['customerNote'] as String?,
         createdAt: toDate(j['createdAt']),
         expiresAt: toDate(j['expiresAt']),
+        remainingSeconds: toIntOrNull(j['remainingSeconds']),
         paidAt: toDate(j['paidAt']),
         preparingAt: toDate(j['preparingAt']),
         readyAt: toDate(j['readyAt']),
         servedAt: toDate(j['servedAt']),
         items: toList(j['items'], OrderLine.fromJson),
+      );
+
+  /// Sunucunun bildirdiği yeni durumla aynı sipariş (ör. 409 cevabındaki
+  /// "Current status: CANCELLED").
+  Order withStatus(OrderStatus s) => Order(
+        orderId: orderId,
+        orderCode: orderCode,
+        tableId: tableId,
+        tableNumber: tableNumber,
+        guestSessionId: guestSessionId,
+        guestLabel: guestLabel,
+        status: s,
+        totalAmount: totalAmount,
+        customerNote: customerNote,
+        createdAt: createdAt,
+        expiresAt: expiresAt,
+        remainingSeconds: remainingSeconds,
+        paidAt: paidAt,
+        preparingAt: preparingAt,
+        readyAt: readyAt,
+        servedAt: servedAt,
+        items: items,
       );
 }
 

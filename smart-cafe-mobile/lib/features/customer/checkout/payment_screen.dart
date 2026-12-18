@@ -12,6 +12,7 @@ import '../../../core/theme.dart';
 import '../../../models/order.dart';
 import '../../../state/customer_tabs.dart';
 import '../../../state/orders_state.dart';
+import '../../../state/table_session.dart';
 import '../../../widgets/brand.dart';
 import '../../../widgets/countdown.dart';
 import '../../../widgets/order_status.dart';
@@ -39,6 +40,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
   bool _paying = false;
   bool _cancelling = false;
   bool _timedOut = false;
+
+  /// Sipariş bu ekran dışında iptal edildi (ör. ürün stokta kalmadı):
+  /// ödeme alınmaz, kullanıcı geri dönebilir.
+  bool _unavailable = false;
 
   /// 402 sonrası gösterilen red nedeni; null ise red yok.
   String? _declined;
@@ -97,15 +102,36 @@ class _PaymentScreenState extends State<PaymentScreen> {
       if (e.isPaymentDeclined) {
         setState(() => _declined = e.message);
       } else if (e.isConflict) {
-        // Süre dolmuş ya da sipariş zaten ödenmiş: güncel durumu göster.
-        await context.read<OrdersState>().refresh();
-        if (mounted) setState(() => _error = e.message);
+        // Süre dolmuş, sipariş başka yerden iptal edilmiş ya da zaten
+        // ödenmiş: sunucudaki durumu uygula, ham hata metnini gösterme.
+        await _applyConflict(order, e);
       } else {
         setState(() => _error = e.message);
       }
     } finally {
       if (mounted) setState(() => _paying = false);
     }
+  }
+
+  Future<void> _applyConflict(Order order, ApiException e) async {
+    final orders = context.read<OrdersState>();
+    final table = context.read<TableSession>();
+    if (e.message == OrdersState.tableTimeUpMessage || table.timeUp) {
+      return; // ekran masa süresi bitti hâline kendiliğinden geçer
+    }
+    final now = await orders.syncAfterConflict(order.orderId, e);
+    if (!mounted) return;
+    setState(() {
+      final status = now?.status;
+      if (status == OrderStatus.expired ||
+          e.message.toLowerCase().contains('expired')) {
+        _timedOut = true;
+      } else if (status == OrderStatus.cancelled) {
+        _unavailable = true;
+      } else if (status == OrderStatus.underReview) {
+        _error = e.message;
+      }
+    });
   }
 
   Future<void> _cancel(Order order) async {
@@ -133,11 +159,23 @@ class _PaymentScreenState extends State<PaymentScreen> {
     );
     if (ok != true || !mounted) return;
     setState(() => _cancelling = true);
+    final orders = context.read<OrdersState>();
     try {
-      await context.read<OrdersState>().cancel(order.orderId);
+      await orders.cancel(order.orderId);
       if (mounted) Navigator.of(context).pop();
     } on ApiException catch (e) {
-      if (mounted) showMessage(context, e.message);
+      if (!mounted) return;
+      if (e.isConflict) {
+        // Sipariş zaten iptal edilmiş/süresi dolmuş: istenen sonuç bu,
+        // geri dön. Ödenmişse ekran "Already paid" hâline geçer.
+        final now = await orders.syncAfterConflict(order.orderId, e);
+        if (!mounted) return;
+        if (now == null || now.status.isFinal) {
+          Navigator.of(context).pop();
+        }
+        return;
+      }
+      showMessage(context, e.message);
     } finally {
       if (mounted) setState(() => _cancelling = false);
     }
@@ -155,8 +193,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final order = context.watch<OrdersState>().byId(widget.orderId);
+    final orders = context.watch<OrdersState>();
+    final order = orders.byId(widget.orderId);
     final clock = context.read<SmartCafeApi>().clock;
+    final tableUp = context.select<TableSession, bool>((t) => t.timeUp);
 
     Widget body;
     if (order == null) {
@@ -171,22 +211,32 @@ class _PaymentScreenState extends State<PaymentScreen> {
     } else if (order.status.trackingStep >= 0) {
       // Başka bir cihazdan/ekrandan ödenmiş.
       body = _Paid(order: order, onMenu: _toMenu);
-    } else if (order.status == OrderStatus.underReview && !_timedOut) {
-      body = _buildForm(order, clock);
+    } else if (order.status == OrderStatus.underReview &&
+        !_timedOut &&
+        !_unavailable &&
+        !tableUp) {
+      body = _buildForm(order, orders, clock);
     } else {
       body = _Expired(
         order: order,
-        timedOut: _timedOut || order.status == OrderStatus.expired,
+        reason: tableUp && order.status != OrderStatus.expired
+            ? _ClosedReason.tableTime
+            : _timedOut || order.status == OrderStatus.expired
+            ? _ClosedReason.paymentTime
+            : _ClosedReason.unavailable,
         onCart: _toCart,
         onMenu: _toMenu,
       );
     }
 
-    return Scaffold(appBar: const CustomerTopBar(showBack: true), body: body);
+    return Scaffold(
+      appBar: const CustomerTopBar(showBack: true),
+      body: WithTableBanner(child: body),
+    );
   }
 
-  Widget _buildForm(Order order, ServerClock clock) {
-    final deadline = order.expiresAt;
+  Widget _buildForm(Order order, OrdersState orders, ServerClock clock) {
+    final limit = orders.payLimit(order.orderId);
     return Form(
       key: _form,
       child: ListView(
@@ -198,17 +248,21 @@ class _PaymentScreenState extends State<PaymentScreen> {
             style: const TextStyle(color: AppColors.stone),
           ),
           const SizedBox(height: 16),
-          if (deadline != null)
+          if (limit != null)
             Countdown(
-              until: deadline,
-              clock: clock,
+              until: limit.until,
+              now: orders.now,
               onExpired: () {
+                // Masa süresi bittiyse ekran masa dinleyicisiyle kapanır.
+                if (limit.byTable) return;
                 setState(() => _timedOut = true);
                 // Sunucu 30 sn içinde EXPIRED yapar; listeyi tazele.
                 context.read<OrdersState>().refresh();
               },
-              builder: (context, remaining) =>
-                  _PaymentTimerCard(remaining: remaining),
+              builder: (context, remaining) => _PaymentTimerCard(
+                remaining: remaining,
+                byTable: limit.byTable,
+              ),
             ),
           const SizedBox(height: 16),
           Container(
@@ -248,7 +302,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   children: [
                     Expanded(
                       child: _field(
-                        'Expiry date',
+                        'Expiration date',
                         _expiry,
                         key: 'card-expiry',
                         hint: 'MM/YY',
@@ -360,6 +414,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
           ),
           const SizedBox(height: 8),
           OutlinedButton(
+            key: const Key('cancel-order'),
             onPressed: _paying || _cancelling ? null : () => _cancel(order),
             child: const Text('Cancel order'),
           ),
@@ -405,8 +460,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
 /// 5 dk UNDER_REVIEW ödeme sayacı: amber uyarı kartı (#FEF3C7 / #B45309).
 class _PaymentTimerCard extends StatelessWidget {
-  const _PaymentTimerCard({required this.remaining});
+  const _PaymentTimerCard({required this.remaining, required this.byTable});
   final Duration remaining;
+
+  /// Masa süresi siparişin 5 dk'sından önce bitiyor.
+  final bool byTable;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -420,11 +478,11 @@ class _PaymentTimerCard extends StatelessWidget {
       children: [
         const Icon(Icons.timer_outlined, color: AppColors.amberFg),
         const SizedBox(width: 10),
-        const Expanded(
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
+              const Text(
                 'Payment time remaining',
                 style: TextStyle(
                   color: AppColors.amberFg,
@@ -432,8 +490,10 @@ class _PaymentTimerCard extends StatelessWidget {
                 ),
               ),
               Text(
-                'Unpaid orders are cancelled automatically.',
-                style: TextStyle(color: AppColors.amberFg, fontSize: 12),
+                byTable
+                    ? 'Your table time ends first. Pay before it runs out.'
+                    : 'Unpaid orders are cancelled automatically.',
+                style: const TextStyle(color: AppColors.amberFg, fontSize: 12),
               ),
             ],
           ),
@@ -452,66 +512,84 @@ class _PaymentTimerCard extends StatelessWidget {
   );
 }
 
+enum _ClosedReason { paymentTime, tableTime, unavailable }
+
 class _Expired extends StatelessWidget {
   const _Expired({
     required this.order,
-    required this.timedOut,
+    required this.reason,
     required this.onCart,
     required this.onMenu,
   });
   final Order order;
-  final bool timedOut;
+  final _ClosedReason reason;
   final VoidCallback onCart;
   final VoidCallback onMenu;
 
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(16),
-    children: [
-      Text(
-        timedOut ? 'Time expired' : 'Order cancelled',
-        style: AppTheme.display(28),
+  Widget build(BuildContext context) {
+    final (title, why) = switch (reason) {
+      _ClosedReason.paymentTime => (
+        'Time expired',
+        'Your payment time limit has ended.',
       ),
-      Text(
-        'Order ${order.orderCode} · Table ${order.tableNumber}',
-        style: const TextStyle(color: AppColors.stone),
+      _ClosedReason.tableTime => (
+        'Table time is up',
+        'Your table time has ended, so this order can no longer be paid. '
+            'Please ask your waiter for help.',
       ),
-      const SizedBox(height: 16),
-      Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppColors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.sand),
+      _ClosedReason.unavailable => (
+        'Order unavailable',
+        'This order can no longer be paid. An item in it may have just '
+            'sold out.',
+      ),
+    };
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text(title, style: AppTheme.display(28)),
+        Text(
+          'Order ${order.orderCode} · Table ${order.tableNumber}',
+          style: const TextStyle(color: AppColors.stone),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Order cancelled',
-              style: TextStyle(
-                color: AppColors.occupiedFg,
-                fontWeight: FontWeight.w700,
-                fontSize: 22,
+        const SizedBox(height: 16),
+        Container(
+          key: const Key('order-closed'),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.sand),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Order cancelled',
+                style: TextStyle(
+                  color: AppColors.occupiedFg,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 22,
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            if (timedOut) const Text('Your payment time limit has ended.'),
-            const Text('No successful payment was recorded.'),
-            const SizedBox(height: 8),
-            const Text(
-              'Your cart is still there if you want to try again.',
-              style: TextStyle(color: AppColors.stone),
-            ),
-          ],
+              const SizedBox(height: 8),
+              Text(why),
+              const Text('No successful payment was recorded.'),
+              const SizedBox(height: 8),
+              const Text(
+                'Your cart is still there.',
+                style: TextStyle(color: AppColors.stone),
+              ),
+            ],
+          ),
         ),
-      ),
-      const SizedBox(height: 24),
-      FilledButton(onPressed: onCart, child: const Text('Return to cart')),
-      const SizedBox(height: 8),
-      OutlinedButton(onPressed: onMenu, child: const Text('Back to menu')),
-    ],
-  );
+        const SizedBox(height: 24),
+        FilledButton(onPressed: onCart, child: const Text('Return to cart')),
+        const SizedBox(height: 8),
+        OutlinedButton(onPressed: onMenu, child: const Text('Back to menu')),
+      ],
+    );
+  }
 }
 
 class _Paid extends StatelessWidget {

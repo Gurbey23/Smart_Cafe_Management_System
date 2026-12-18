@@ -15,6 +15,11 @@ import 'app_session.dart';
 /// telefon saati yanlış olsa da doğru geri sayar. Masa birkaç saniyede bir
 /// yenilenir: başka misafirin +3 dk uzatması, ilk PAID siparişte sayacın
 /// kalkması ve garsonun masayı boşaltması buradan yakalanır.
+///
+/// İlk 5 dk dolduğunda masa elle uzatılmadıysa +3 dk kendiliğinden eklenir
+/// ve [notices] üzerinden bir kez duyurulur. Uzatılmış süre de bitince
+/// ([timeUp]) sipariş ve ödeme kapanır; masa süresi sipariş süresinden
+/// önce gelir.
 class TableSession extends ChangeNotifier {
   TableSession({
     required SmartCafeApi api,
@@ -33,12 +38,26 @@ class TableSession extends ChangeNotifier {
   final Duration pollEvery;
   final DateTime Function() _now;
 
+  /// Otomatik +3 dk duyurusu gibi, hangi ekranda olunursa olunsun üstten
+  /// kayarak gösterilen kısa bildirimler.
+  Stream<String> get notices => _notices.stream;
+  final _notices = StreamController<String>.broadcast();
+
+  static const autoExtendNotice =
+      'Your 5 minutes are up, so 3 extra minutes were added to your table '
+      'automatically.';
+
   int? _tableId;
   DateTime? _enteredAt;
   CafeTable? _table;
   DateTime? _deadline;
   Timer? _poll;
+  Timer? _tick;
   bool _extending = false;
+
+  /// Bu son an için otomatik uzatma denendi mi (her son anda bir kez).
+  DateTime? _autoTriedFor;
+  bool _timeUpSeen = false;
   ApiException? _lastError;
   String? _endReason;
 
@@ -56,6 +75,27 @@ class TableSession extends ChangeNotifier {
   Duration? get remaining => _deadline?.difference(_now());
 
   TimerPhase get phase => timerPhase(remaining);
+
+  /// Sayacın bittiği an (cihaz saatiyle); sayaç yoksa null.
+  DateTime? get deadline => _deadline;
+
+  /// Masanın gerçek son anı: uzatılmadıysa ilk 5 dk'nın sonuna otomatik
+  /// eklenecek 3 dk da sayılır.
+  DateTime? get finalDeadline {
+    final d = _deadline;
+    final t = _table;
+    if (d == null || t == null) return null;
+    return t.sessionExtended ? d : d.add(extensionLength);
+  }
+
+  static const extensionLength = Duration(minutes: 3);
+
+  /// Masa süresi (uzatmayla birlikte) bitti: sipariş ve ödeme kapalı.
+  /// İlk ödemeden sonra sayaç kalktığı için bu da false olur.
+  bool get timeUp {
+    final f = finalDeadline;
+    return f != null && !_now().isBefore(f);
+  }
 
   /// Tek seferlik +3 dk: sayaç çalışıyor ve masa henüz uzatılmamışsa.
   bool get canExtend =>
@@ -121,7 +161,7 @@ class TableSession extends ChangeNotifier {
     _extending = true;
     notifyListeners();
     try {
-      _apply(await _api.extendTable(id), force: true);
+      _apply(await _api.extendTable(id), force: true, manual: true);
     } on ApiException catch (e) {
       // 409: başka misafir uzatmış ya da oturum bitmiş. Güncel durumu çek.
       if (e.isConflict) await refresh();
@@ -145,6 +185,8 @@ class TableSession extends ChangeNotifier {
         return;
       }
       _apply(t);
+      // Otomatik uzatma ağ hatasıyla kaldıysa yoklama başına bir kez daha dene.
+      if (!t.sessionExtended) _autoTriedFor = null;
     } on ApiException catch (e) {
       if (e.isNotFound) {
         await _end('This table is no longer available.');
@@ -155,8 +197,24 @@ class TableSession extends ChangeNotifier {
     }
   }
 
-  void _apply(CafeTable t, {bool force = false}) {
+  void _apply(CafeTable t, {bool force = false, bool manual = false}) {
+    // Uzatılmamış masa son anına gelmişken (ya da geçmişken) uzatılmış
+    // olarak döndüyse bu otomatik uzatmadır (bizim ya da masadaki başka bir
+    // misafirin cihazı yaptı). Elle uzatma son andan önce olur, duyurulmaz.
+    final before = _table;
+    final wasAtLimit =
+        !manual &&
+        before != null &&
+        !before.sessionExtended &&
+        _deadline != null &&
+        _deadline!.difference(_now()) <= _autoExtendTolerance;
     _table = t;
+    if (wasAtLimit &&
+        t.sessionExtended &&
+        t.sessionExpiresAt != null &&
+        !_disposed) {
+      _notices.add(autoExtendNotice);
+    }
     if (t.sessionExpiresAt == null) {
       _deadline = null;
     } else {
@@ -171,7 +229,50 @@ class TableSession extends ChangeNotifier {
         _deadline = next;
       }
     }
+    _timeUpSeen = timeUp;
+    _startTicking();
     notifyListeners();
+  }
+
+  /// Bu misafirin saati masadaki başka bir cihazınkinden biraz geride
+  /// olabilir; onun yaptığı otomatik uzatma, bizde son andan birkaç saniye
+  /// önce görünebilir.
+  static const _autoExtendTolerance = Duration(seconds: 3);
+
+  /// Saniyede iki kez: süre bitti mi? Bittiyse dinleyicilere haber ver
+  /// (sipariş/ödeme kapanır) ve masa uzatılmadıysa +3 dk'yı kendisi ekle.
+  @visibleForTesting
+  Future<void> checkTimeUp() async {
+    final t = _table;
+    if (t == null || _deadline == null) return;
+    final up = timeUp;
+    if (up != _timeUpSeen) {
+      _timeUpSeen = up;
+      notifyListeners();
+    }
+    final atLimit = phase == TimerPhase.expired;
+    if (!atLimit || t.sessionExtended || _autoTriedFor == _deadline) return;
+    _autoTriedFor = _deadline;
+    try {
+      _apply(await _api.extendTable(t.tableId), force: true);
+    } on ApiException catch (e) {
+      // 409: masadaki başka bir cihaz bizden önce uzattı; güncel hâli çek
+      // (duyuru _apply içinde yapılır). Ağ hatasında bir sonraki
+      // yoklamadan sonra yeniden denenir.
+      if (e.isConflict) await refresh();
+    }
+  }
+
+  void _startTicking() {
+    if (_disposed || _deadline == null || _tableId == null) {
+      _tick?.cancel();
+      _tick = null;
+      return;
+    }
+    _tick ??= Timer.periodic(
+      const Duration(milliseconds: 500),
+      (_) => checkTimeUp(),
+    );
   }
 
   // ---- Çıkış ---------------------------------------------------------------
@@ -192,6 +293,10 @@ class TableSession extends ChangeNotifier {
   }
 
   void _clear() {
+    _tick?.cancel();
+    _tick = null;
+    _autoTriedFor = null;
+    _timeUpSeen = false;
     _tableId = null;
     _enteredAt = null;
     _table = null;
@@ -221,6 +326,8 @@ class TableSession extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _stopPolling();
+    _tick?.cancel();
+    _notices.close();
     super.dispose();
   }
 }

@@ -49,6 +49,12 @@ class CafeTable {
 
   bool get hasRunningTimer => sessionExpiresAt != null;
 
+  /// Sayaç çalışıyor ve süresi gerçekten bitmiş. Müşteri uygulaması ilk
+  /// 5 dk'da +3 dk'yı kendisi eklediği için, o an düşmüş bir uyarı bayrağı
+  /// uzatılan masada garsona gösterilmez.
+  bool get isOverdue =>
+      sessionExpiresAt != null && (remainingSeconds ?? 0) <= 0;
+
   factory CafeTable.fromJson(Json j) => CafeTable(
         tableId: toIntOrNull(j['tableId']) ?? 0,
         tableNumber: j['tableNumber'] as String? ?? '',

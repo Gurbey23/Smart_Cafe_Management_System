@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
 
@@ -49,6 +51,7 @@ class AppScope {
     Duration tablePoll = const Duration(seconds: 5),
     Duration ordersPoll = const Duration(seconds: 4),
     Duration waiterPoll = const Duration(seconds: 3),
+    Duration menuPoll = const Duration(seconds: 15),
     DateTime Function()? clock,
   }) async {
     final app = AppSession(store);
@@ -76,6 +79,7 @@ class AppScope {
       table: table,
       cart: cart,
       pollEvery: ordersPoll,
+      clock: clock,
     );
     final scope = AppScope._(
       store,
@@ -98,7 +102,10 @@ class AppScope {
     app.addListener(() {
       final isCustomer = app.mode == AppMode.customer;
       if (wasCustomer && !isCustomer) scope._resetCustomer();
-      if (!wasCustomer && isCustomer) orders.start();
+      if (!wasCustomer && isCustomer) {
+        orders.start();
+        scope._startMenuPolling(menuPoll, now: true);
+      }
       wasCustomer = isCustomer;
 
       // Garson modu: girişte 3 sn'lik yoklama başlar, çıkışta durur.
@@ -116,7 +123,10 @@ class AppScope {
     });
 
     await table.restore();
-    if (app.mode == AppMode.customer) orders.start();
+    if (app.mode == AppMode.customer) {
+      orders.start();
+      scope._startMenuPolling(menuPoll);
+    }
     if (app.mode == AppMode.waiter) {
       scope.waiter.start();
       scope.menu.load();
@@ -124,7 +134,21 @@ class AppScope {
     return scope;
   }
 
+  /// Stoklar başka misafirlerin siparişleriyle değişir: menü müşteri
+  /// modunda arada bir yenilenir ki tükenen ürün "Sold out", geri dönen
+  /// stok yeniden seçilebilir görünsün.
+  Timer? _menuPoll;
+
+  void _startMenuPolling(Duration every, {bool now = false}) {
+    _menuPoll?.cancel();
+    _menuPoll = Timer.periodic(every, (_) => menu.load());
+    // İlk yükleme menü ekranında yapılır; yeniden oturunca eski stok kalmasın.
+    if (now && !menu.neverLoaded) menu.load();
+  }
+
   void _resetCustomer() {
+    _menuPoll?.cancel();
+    _menuPoll = null;
     orders.reset();
     cart.clear();
     chat.reset();
@@ -134,8 +158,10 @@ class AppScope {
 
   /// Yoklama zamanlayıcılarını durdurur (testler ve uygulama kapanışı).
   void dispose() {
-    table.dispose();
+    _menuPoll?.cancel();
+    // Siparişler masayı dinliyor; önce onlar kapanır.
     orders.dispose();
+    table.dispose();
     waiter.dispose();
   }
 

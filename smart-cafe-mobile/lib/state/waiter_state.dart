@@ -57,15 +57,17 @@ class WaiterState extends ChangeNotifier {
   ///
   /// Backend ilk PAID'de sayacı (sessionExpiresAt) siler ama waiterAlertSent
   /// bayrağını bırakır; sonradan ödeme yapılmış masa "ödemesiz" sayılmasın
-  /// diye sayacı kalkmış masalar uyarıdan çıkarılır.
+  /// diye sayacı kalkmış masalar uyarıdan çıkarılır. Uyarı düştükten sonra
+  /// süresi otomatik +3 dk ile uzayan masa da süre yeniden bitene kadar
+  /// gösterilmez.
   List<CafeTable> get alerts => _alerts
-      .where((t) => t.hasRunningTimer && !_dismissed.contains(t.tableId))
+      .where((t) => t.isOverdue && !_dismissed.contains(t.tableId))
       .toList();
 
   int get occupiedCount => _tables.where((t) => t.status == TableStatus.occupied).length;
   int countOf(TableStatus s) => _tables.where((t) => t.status == s).length;
 
-  bool hasAlert(int tableId) => _alerts.any((t) => t.tableId == tableId && t.hasRunningTimer);
+  bool hasAlert(int tableId) => _alerts.any((t) => t.tableId == tableId && t.isOverdue);
   bool isServing(int orderId) => _serving.contains(orderId);
   bool isVacating(int tableId) => _vacating.contains(tableId);
 

@@ -44,94 +44,98 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
     final order = context.watch<OrdersState>().byId(widget.orderId);
     return Scaffold(
       appBar: const CustomerTopBar(showBack: true),
-      body: order == null
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                Text('Track your order', style: AppTheme.display(28)),
-                Text(
-                  'Order ${order.orderCode} · Table ${order.tableNumber}',
-                  style: const TextStyle(color: AppColors.stone),
-                ),
-                const SizedBox(height: 16),
-                _Box(
-                  child: order.status.trackingStep >= 0
-                      ? OrderTimeline(status: order.status)
-                      : Row(
+      body: WithTableBanner(
+        child: order == null
+            ? const Center(child: CircularProgressIndicator())
+            : ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Text('Track your order', style: AppTheme.display(28)),
+                  Text(
+                    'Order ${order.orderCode} · Table ${order.tableNumber}',
+                    style: const TextStyle(color: AppColors.stone),
+                  ),
+                  const SizedBox(height: 16),
+                  _Box(
+                    child: order.status.trackingStep >= 0
+                        ? OrderTimeline(status: order.status)
+                        : Row(
+                            children: [
+                              StatusPill(order.status),
+                              const SizedBox(width: 8),
+                              const Expanded(
+                                child: Text(
+                                  'This order is not being prepared.',
+                                ),
+                              ),
+                            ],
+                          ),
+                  ),
+                  if (order.status == OrderStatus.ready) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.vacantBg,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Text(
+                        'Your order is ready. A waiter is bringing it to your table.',
+                        style: TextStyle(
+                          color: AppColors.vacantFg,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  _Box(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Your items',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 18,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          itemsSummary(order, context.watch<MenuState>()),
+                          style: const TextStyle(color: AppColors.stone),
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
                           children: [
-                            StatusPill(order.status),
-                            const SizedBox(width: 8),
-                            const Expanded(
-                              child: Text('This order is not being prepared.'),
+                            const Text(
+                              'Total paid',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            const Spacer(),
+                            Text(
+                              formatPrice(order.totalAmount),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 18,
+                              ),
                             ),
                           ],
                         ),
-                ),
-                if (order.status == OrderStatus.ready) ...[
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.vacantBg,
-                      borderRadius: BorderRadius.circular(10),
+                      ],
                     ),
-                    child: const Text(
-                      'Your order is ready. A waiter is bringing it to your table.',
-                      style: TextStyle(
-                        color: AppColors.vacantFg,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  OutlinedButton(
+                    onPressed: () {
+                      context.read<CustomerTabs>().go(CustomerTab.menu);
+                      Navigator.of(context).popUntil((r) => r.isFirst);
+                    },
+                    child: const Text('Back to menu'),
                   ),
                 ],
-                const SizedBox(height: 12),
-                _Box(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Your items',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 18,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        itemsSummary(order, context.watch<MenuState>()),
-                        style: const TextStyle(color: AppColors.stone),
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          const Text(
-                            'Total paid',
-                            style: TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          const Spacer(),
-                          Text(
-                            formatPrice(order.totalAmount),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 18,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-                OutlinedButton(
-                  onPressed: () {
-                    context.read<CustomerTabs>().go(CustomerTab.menu);
-                    Navigator.of(context).popUntil((r) => r.isFirst);
-                  },
-                  child: const Text('Back to menu'),
-                ),
-              ],
-            ),
+              ),
+      ),
     );
   }
 }
