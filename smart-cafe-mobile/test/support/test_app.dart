@@ -35,6 +35,7 @@ Future<TestDeps> buildDeps(
     SessionStore(await SharedPreferences.getInstance()),
     client: (app) => ApiClient(readToken: () => app.staffToken, dio: backend.dio()),
     tablePoll: pollEvery,
+    menuPoll: pollEvery,
     clock: clock,
   );
   return TestDeps(scope, backend);

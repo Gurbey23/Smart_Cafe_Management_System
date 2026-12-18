@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -8,6 +10,7 @@ import '../../../core/theme.dart';
 import '../../../models/order.dart';
 import '../../../state/cart.dart';
 import '../../../state/customer_tabs.dart';
+import '../../../state/menu_state.dart';
 import '../../../state/orders_state.dart';
 import '../../../state/table_session.dart';
 import '../../../widgets/brand.dart';
@@ -64,7 +67,11 @@ class _CartScreenState extends State<CartScreen> {
       if (mounted) _openPayment(order.orderId);
     } on ApiException catch (e) {
       if (!mounted) return;
-      if (e.isConflict) {
+      if (e.isOutOfStock) {
+        await _outOfStock(e.outOfStockItem);
+        return;
+      }
+      if (e.isConflict && !context.read<TableSession>().timeUp) {
         // Başka cihaz/sekmeden açılmış ödeme bekleyen sipariş var: ona dön.
         await orders.refresh();
         final p = orders.awaitingPayment;
@@ -78,11 +85,37 @@ class _CartScreenState extends State<CartScreen> {
     }
   }
 
+  /// Başka misafir son adetleri sipariş etti: ham 409 yerine açık bir
+  /// uyarı; menü stokları yenilenir ki adet seçici doğru sınırı göstersin.
+  Future<void> _outOfStock(String? item) async {
+    unawaited(context.read<MenuState>().load());
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: const Key('out-of-stock-dialog'),
+        title: const Text('Out of stock'),
+        content: Text(
+          '${item ?? 'An item in your cart'} is no longer available in the '
+          'quantity you chose. Another guest may have just ordered the last '
+          'ones. Please remove it or lower the quantity.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cart = context.watch<Cart>();
     final orders = context.watch<OrdersState>();
-    final table = context.watch<TableSession>().table;
+    final session = context.watch<TableSession>();
+    final table = session.table;
+    final timeUp = session.timeUp;
     final pending = orders.awaitingPayment;
 
     if (cart.isEmpty) {
@@ -169,14 +202,23 @@ class _CartScreenState extends State<CartScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        const Text(
-          'You will have 5 minutes to pay once the order is placed.',
-          style: TextStyle(color: AppColors.stone, fontSize: 12),
+        Text(
+          timeUp
+              ? OrdersState.tableTimeUpMessage
+              : 'You will have 5 minutes to pay once the order is placed.',
+          key: const Key('checkout-note'),
+          style: TextStyle(
+            color: timeUp ? AppColors.alertFg : AppColors.stone,
+            fontSize: 12,
+            fontWeight: timeUp ? FontWeight.w600 : FontWeight.normal,
+          ),
         ),
         const SizedBox(height: 20),
         FilledButton(
           key: const Key('checkout'),
-          onPressed: orders.placing || pending != null ? null : _checkout,
+          onPressed: orders.placing || pending != null || timeUp
+              ? null
+              : _checkout,
           child: orders.placing
               ? const SizedBox(
                   width: 20,

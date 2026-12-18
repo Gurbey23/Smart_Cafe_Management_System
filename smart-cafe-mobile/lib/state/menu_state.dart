@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../core/api/api_exception.dart';
 import '../core/api/smart_cafe_api.dart';
+import '../core/format.dart';
 import '../models/menu.dart';
 
 /// GET /api/menu (+ alerjen dışlama) ve menü ekranının filtreleri.
@@ -43,7 +44,8 @@ class MenuState extends ChangeNotifier {
       if (q.isEmpty) return true;
       return m.name.toLowerCase().contains(q) ||
           m.description.toLowerCase().contains(q) ||
-          m.category.toLowerCase().contains(q);
+          m.category.toLowerCase().contains(q) ||
+          categoryLabel(m.category).toLowerCase().contains(q);
     }).toList();
   }
 

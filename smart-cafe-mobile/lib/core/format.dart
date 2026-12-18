@@ -9,6 +9,14 @@ String formatPrice(double v) {
 /// Seçenek fiyat farkı: "+₺20"; sıfırsa "+₺0".
 String formatDelta(double v) => '+${formatPrice(v)}';
 
+/// Menü kategorisinin ekrandaki adı. Veritabanındaki "Savory & Snacks"
+/// arayüzde "Savory Bites" olarak gösterilir; filtre yine asıl adla çalışır.
+const categoryLabels = {'Savory & Snacks': 'Savory Bites'};
+
+String categoryLabel(String category) =>
+    categoryLabels[category] ??
+    (category.toLowerCase().startsWith('savory') ? 'Savory Bites' : category);
+
 /// Alerjen kodlarının kısa, menüdeki adları (Penpot: "Milk", "Tree nuts").
 const allergenLabels = {
   'DAIRY': 'Milk',

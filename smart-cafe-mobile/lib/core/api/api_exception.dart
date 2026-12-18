@@ -19,6 +19,19 @@ class ApiException implements Exception {
   bool get isNotFound => statusCode == 404;
   bool get isConflict => statusCode == 409;
 
+  /// Sipariş verilirken ürün stokta kalmadı (409, "Item is out of stock or
+  /// unavailable: Cheese Toastie"). Başka misafir son adetleri almış olabilir.
+  bool get isOutOfStock =>
+      isConflict && message.toLowerCase().contains('out of stock');
+
+  /// Stokta kalmayan ürünün adı (mesajın ":" sonrası).
+  String? get outOfStockItem {
+    if (!isOutOfStock) return null;
+    final i = message.lastIndexOf(':');
+    final name = i < 0 ? '' : message.substring(i + 1).trim();
+    return name.isEmpty ? null : name;
+  }
+
   /// Ödeme reddi (POST /api/payments/simulate): tekrar denenebilir.
   bool get isPaymentDeclined => statusCode == 402;
 

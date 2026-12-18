@@ -71,12 +71,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     final maxQty = item.stockQuantity.clamp(1, Cart.maxQuantity);
     return Scaffold(
       appBar: const CustomerTopBar(showBack: true),
-      body: ListView(
+      body: WithTableBanner(child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: [
           Text(item.name, style: AppTheme.display(28)),
           const SizedBox(height: 2),
-          Text('${item.category} / Product details',
+          Text('${categoryLabel(item.category)} / Product details',
               style: const TextStyle(color: AppColors.stone)),
           const SizedBox(height: 16),
           SizedBox(
@@ -173,7 +173,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.stone, fontSize: 12)),
         ],
-      ),
+      )),
     );
   }
 }

@@ -121,6 +121,12 @@ class CafeBackend {
   String? lastCancelGuest;
   int _nextId = 100;
 
+  /// Bu ürünler sipariş anında stokta yok (başka misafir son adetleri aldı).
+  final Set<int> soldOut = {};
+
+  /// Doluysa GET /api/orders bu eski görüntüyü döndürür (gecikmiş yoklama).
+  List<Map<String, Object?>>? frozenList;
+
   Map<String, Object?>? _byId(int id) => orders.where((o) => o['orderId'] == id).firstOrNull;
 
   (int, Object?) handle(RequestOptions req) {
@@ -132,6 +138,13 @@ class CafeBackend {
       final guest = body['guestSessionId'];
       if (orders.any((o) => o['guestSessionId'] == guest && o['status'] == 'UNDER_REVIEW')) {
         return (409, apiError(409, 'Bu misafir oturumunun zaten ödeme bekleyen bir siparişi var.'));
+      }
+      for (final raw in body['items'] as List) {
+        final id = (raw as Map)['itemId'];
+        if (soldOut.contains(id)) {
+          final name = menuJson.firstWhere((x) => x['itemId'] == id)['name'];
+          return (409, apiError(409, 'Item is out of stock or unavailable: $name'));
+        }
       }
       final items = [
         for (final raw in body['items'] as List)
@@ -163,19 +176,23 @@ class CafeBackend {
         'customerNote': body['customerNote'],
         'createdAt': now.toIso8601String(),
         'expiresAt': now.add(const Duration(minutes: 5)).toIso8601String(),
+        'remainingSeconds': 300,
         'items': items,
       };
       orders.add(order);
       return (200, order);
     }
     if (p == '/api/orders' && m == 'GET') {
+      if (frozenList != null) return (200, frozenList);
       return (200, orders.where((o) => o['guestSessionId'] == req.queryParameters['guestSessionId'] || o['guestSessionId'] == null).toList());
     }
     final cancel = RegExp(r'^/api/orders/(\d+)/cancel$').firstMatch(p);
     if (cancel != null) {
       final o = _byId(int.parse(cancel.group(1)!))!;
       lastCancelGuest = '${req.queryParameters['guestSessionId']}';
-      if (o['status'] != 'UNDER_REVIEW') return (409, apiError(409, 'Sadece UNDER_REVIEW iptal edilebilir.'));
+      if (o['status'] != 'UNDER_REVIEW') {
+        return (409, apiError(409, 'Only UNDER_REVIEW orders can be cancelled. Current status: ${o['status']}'));
+      }
       o['status'] = 'CANCELLED';
       return (200, o);
     }
@@ -187,7 +204,9 @@ class CafeBackend {
     if (p == '/api/payments/simulate') {
       final body = (req.data as Map).cast<String, Object?>();
       final o = _byId(body['orderId'] as int)!;
-      if (o['status'] != 'UNDER_REVIEW') return (409, apiError(409, 'Sadece UNDER_REVIEW ödenebilir.'));
+      if (o['status'] != 'UNDER_REVIEW') {
+        return (409, apiError(409, 'Only UNDER_REVIEW orders can be paid. Current status: ${o['status']}'));
+      }
       final card = '${body['cardNumber']}';
       if (card.endsWith('0000')) {
         return (402, apiError(402, 'Kart banka tarafından reddedildi.', {
