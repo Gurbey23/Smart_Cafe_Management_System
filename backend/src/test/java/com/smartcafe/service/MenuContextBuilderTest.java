@@ -24,15 +24,15 @@ class MenuContextBuilderTest {
         String context = builder.build(List.of(latteWithMilkOptions()), List.of("TREE_NUTS"));
 
         assertThat(context).doesNotContain("Almond Milk");
-        assertThat(context).contains("Oat Milk (+45.00 TL)");
-        assertThat(context).contains("Vanilla Syrup (+35.00 TL)");
+        assertThat(context).contains("Oat Milk (+45.00 TRY)");
+        assertThat(context).contains("Vanilla Syrup (+35.00 TRY)");
     }
 
     @Test
     void keepsAlmondMilkWhenOnlyDairyIsSelected() {
         String context = builder.build(List.of(latteWithMilkOptions()), List.of("DAIRY"));
 
-        assertThat(context).contains("Almond Milk (+45.00 TL)");
+        assertThat(context).contains("Almond Milk (+45.00 TRY)");
     }
 
     @Test
@@ -59,9 +59,9 @@ class MenuContextBuilderTest {
 
         String context = builder.build(List.of(espresso), List.of());
 
-        assertThat(context).contains("[1] Espresso | Hot Coffee | 120.00 TL | 5 kcal");
-        assertThat(context).contains("İçerik: Finely ground roasted coffee beans, hot filtered water.");
-        assertThat(context).contains("Boyutlar: Single (+0.00 TL, varsayılan), Double (+35.00 TL)");
+        assertThat(context).contains("[1] Espresso | Hot Coffee | 120.00 TRY | 5 kcal");
+        assertThat(context).contains("Ingredients: Finely ground roasted coffee beans, hot filtered water.");
+        assertThat(context).contains("Sizes: Single (+0.00 TRY, default), Double (+35.00 TRY)");
     }
 
     private static MenuItem latteWithMilkOptions() {

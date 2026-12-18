@@ -95,10 +95,10 @@ public class FallbackLlmClient implements LlmClient {
     private String templateReply(List<Integer> ids, Map<Integer, MenuItem> safeById, List<String> allergens) {
         String items = ids.stream()
                 .map(safeById::get)
-                .map(m -> m.getName() + " (" + m.getPrice() + " TL)")
+                .map(m -> m.getName() + " (" + m.getPrice() + " TRY)")
                 .collect(Collectors.joining(", "));
         return allergens.isEmpty()
-                ? "Size önerilerim: " + items + "."
-                : "Seçtiğiniz alerjenlere (" + String.join(", ", allergens) + ") uygun önerilerim: " + items + ".";
+                ? "Recommended menu items for you: " + items + "."
+                : "Allergen-safe recommendations (excluding " + String.join(", ", allergens) + "): " + items + ".";
     }
 }
