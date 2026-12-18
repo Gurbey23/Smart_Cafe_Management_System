@@ -255,9 +255,9 @@ INSERT INTO menu_item (name, category, price, description, calories, ingredients
  '["Ice", "Mint Leaves", "Sugar Syrup"]'::jsonb, 20, 5, TRUE),
 
 ('San Sebastian Cheesecake', 'Desserts', 275.00,
- 'Caramelized Basque-style cheesecake with a creamy center.', 320,
- 'Cream cheese, fresh heavy cream, eggs, granulated sugar, wheat flour, vanilla extract.',
- '[]'::jsonb, 3, 5, TRUE),
+ 'Caramelized Basque-style cheesecake with a creamy center, served with warm milk chocolate sauce.', 390,
+ 'Cream cheese, fresh heavy cream, eggs, granulated sugar, wheat flour, vanilla extract, milk chocolate sauce (cocoa, milk powder, sugar, soy lecithin).',
+ '["Chocolate Sauce"]'::jsonb, 3, 5, TRUE),
 ('Almond Croissant', 'Bakery', 195.00,
  'Flaky butter croissant filled with almond cream and toasted slices.', 340,
  'Wheat flour, butter, almond flour, sliced almonds, yeast, sugar, eggs.',
@@ -308,7 +308,7 @@ JOIN allergen a ON (
     OR
     (m.name IN ('Almond Croissant', 'Hazelnut Brownie', 'Basil Mozzarella Sandwich') AND a.badge_code = 'TREE_NUTS')
     OR
-    (m.name IN ('Iced Soy Latte', 'Hazelnut Brownie', 'Soy Glazed Veggie Wrap') AND a.badge_code = 'SOY')
+    (m.name IN ('Iced Soy Latte', 'San Sebastian Cheesecake', 'Hazelnut Brownie', 'Soy Glazed Veggie Wrap') AND a.badge_code = 'SOY')
     OR
     (m.name IN ('Peanut Butter Cookie', 'Peanut Butter Oat Bar') AND a.badge_code = 'PEANUTS')
 );
@@ -350,3 +350,24 @@ CROSS JOIN (VALUES
     ('M', 'Double', 35.00, FALSE)
 ) AS v(size_code, size_label, price_delta, is_default)
 WHERE m.name = 'Espresso';
+UPDATE menu_item SET image_url = CASE name
+    WHEN 'Espresso' THEN '/images/menu/espresso.jpeg'
+    WHEN 'Classic Latte' THEN '/images/menu/cafe_latte.jpeg'
+    WHEN 'Cappuccino' THEN '/images/menu/cappucino.jpeg'
+    WHEN 'Americano' THEN '/images/menu/americano.jpeg'
+    WHEN 'Iced Oat Latte' THEN '/images/menu/iced_oat_latte.jpeg'
+    WHEN 'Iced Caramel Macchiato' THEN '/images/menu/caramel_machiatto.jpeg'
+    WHEN 'Matcha Latte' THEN '/images/menu/matcha_latte.jpeg'
+    WHEN 'Iced Soy Latte' THEN '/images/menu/iced_soy_latte.jpeg'
+    WHEN 'Lemonade & Mint' THEN '/images/menu/lemonade_mint.jpeg'
+    WHEN 'San Sebastian Cheesecake' THEN '/images/menu/san_sebastian_cheesecake.jpeg'
+    WHEN 'Almond Croissant' THEN '/images/menu/almond_croissant.jpeg'
+    WHEN 'Chia Pudding' THEN '/images/menu/chia_pudding.jpeg'
+    WHEN 'Hazelnut Brownie' THEN '/images/menu/hazelnut_brownie.jpeg'
+    WHEN 'Cinnamon Roll' THEN '/images/menu/cinnamon_roll.jpeg'
+    WHEN 'Peanut Butter Cookie' THEN '/images/menu/peanut_butter_cookie.jpeg'
+    WHEN 'Peanut Butter Oat Bar' THEN '/images/menu/peanut_butter_oat_bar.jpeg'
+    WHEN 'Cheese Toastie' THEN '/images/menu/cheese_toastie.jpeg'
+    WHEN 'Basil Mozzarella Sandwich' THEN '/images/menu/fresh_basil_mozzarella_sandwich.jpeg'
+    WHEN 'Soy Glazed Veggie Wrap' THEN '/images/menu/soy_glazed_veggie_wrap.jpeg'
+END;
