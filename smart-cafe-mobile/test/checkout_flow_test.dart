@@ -30,8 +30,11 @@ void main() {
 
     // Not: canlı sayaç ve 200 sınırı
     expect(find.text('0/200'), findsOneWidget);
+    final noteHeight = tester.getSize(find.byKey(const Key('note-input'))).height;
     await tester.enterText(find.byKey(const Key('note-input')), 'a' * 205);
     await tester.pump();
+    // Not uzasa da alanın yüksekliği değişmez.
+    expect(tester.getSize(find.byKey(const Key('note-input'))).height, noteHeight);
     expect(find.text('200/200'), findsOneWidget);
     expect(d.scope.cart.note.length, 200);
     await tester.enterText(find.byKey(const Key('note-input')), 'Less ice');
