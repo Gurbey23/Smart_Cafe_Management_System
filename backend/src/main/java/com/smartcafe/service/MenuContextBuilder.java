@@ -25,22 +25,22 @@ public class MenuContextBuilder {
             sb.append('[').append(item.getItemId()).append("] ")
               .append(item.getName())
               .append(" | ").append(item.getCategory())
-              .append(" | ").append(formatPrice(item.getPrice())).append(" TL")
+              .append(" | ").append(formatPrice(item.getPrice())).append(" TRY")
               .append(" | ").append(item.getCalories()).append(" kcal\n");
 
             if (hasText(item.getDescription())) {
-                sb.append("  Açıklama: ").append(item.getDescription()).append('\n');
+                sb.append("  Description: ").append(item.getDescription()).append('\n');
             }
-            sb.append("  İçerik: ").append(item.getIngredients()).append('\n');
+            sb.append("  Ingredients: ").append(item.getIngredients()).append('\n');
 
             String sizes = formatSizes(item.getSizes());
             if (!sizes.isEmpty()) {
-                sb.append("  Boyutlar: ").append(sizes).append('\n');
+                sb.append("  Sizes: ").append(sizes).append('\n');
             }
 
             String addOns = formatAddOns(item.getAddOns(), selectedAllergens);
             if (!addOns.isEmpty()) {
-                sb.append("  Ekstralar: ").append(addOns).append('\n');
+                sb.append("  Add-ons: ").append(addOns).append('\n');
             }
         }
         return sb.toString();
@@ -52,8 +52,8 @@ public class MenuContextBuilder {
         }
         return sizes.stream()
                 .sorted(Comparator.comparing(MenuItemSize::getPriceDelta))
-                .map(s -> s.getSizeLabel() + " (+" + formatPrice(s.getPriceDelta()) + " TL"
-                        + (s.isDefaultSize() ? ", varsayılan" : "") + ")")
+                .map(s -> s.getSizeLabel() + " (+" + formatPrice(s.getPriceDelta()) + " TRY"
+                        + (s.isDefaultSize() ? ", default" : "") + ")")
                 .collect(Collectors.joining(", "));
     }
 
@@ -65,7 +65,7 @@ public class MenuContextBuilder {
                 .filter(MenuAddOn::isAvailable)
                 .filter(a -> !allergenSafetyFilter.containsAnyAllergenKeyword(a.getName(), selectedAllergens))
                 .sorted(Comparator.comparing(MenuAddOn::getName))
-                .map(a -> a.getName() + " (+" + formatPrice(a.getExtraPrice()) + " TL)")
+                .map(a -> a.getName() + " (+" + formatPrice(a.getExtraPrice()) + " TRY)")
                 .collect(Collectors.joining(", "));
     }
 
