@@ -23,5 +23,36 @@ services:
       timeout: 5s
       retries: 20
 
+  # Optional local LLM for the AI assistant's fallback chain (Groq -> Ollama -> rule-based).
+  # Not started by a plain `docker compose up -d`; enable it with `docker compose --profile ollama up -d`.
+  ollama:
+    image: ollama/ollama:latest
+    container_name: smartcafe-ollama
+    profiles: ["ollama"]
+    restart: unless-stopped
+    environment:
+      OLLAMA_KEEP_ALIVE: 30m
+    ports:
+      - "11434:11434"
+    volumes:
+      - smartcafe-ollama:/root/.ollama
+    # Starts the server, downloads the model once (kept in the volume), then keeps the server running.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        ollama serve &
+        pid=$$!
+        until ollama list >/dev/null 2>&1; do sleep 1; done
+        ollama pull llama3.2:1b
+        wait $$pid
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list | grep -q 'llama3.2:1b'"]
+      interval: 10s
+      timeout: 5s
+      retries: 60
+      start_period: 15s
+
 volumes:
   smartcafe-pgdata:
+  smartcafe-ollama:

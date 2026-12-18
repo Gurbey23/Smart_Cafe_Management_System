@@ -14,4 +14,12 @@ public interface LlmProvider {
     default boolean trustReplyText() {
         return true;
     }
+
+    /**
+     * Maximum number of menu items to put in this provider's prompt; 0 means the whole safe menu.
+     * Small local models choose better (and answer faster) from a short, relevant shortlist.
+     */
+    default int maxContextItems() {
+        return 0;
+    }
 }

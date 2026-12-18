@@ -45,7 +45,7 @@ public class FallbackLlmClient implements LlmClient {
         }
 
         String systemPrompt = promptBuilder.systemPrompt();
-        String userPrompt = promptBuilder.userPrompt(userQuery, selectedAllergens, safeItems);
+        String fullUserPrompt = promptBuilder.userPrompt(userQuery, selectedAllergens, safeItems);
         Map<Integer, MenuItem> safeById = safeItems.stream()
                 .collect(Collectors.toMap(MenuItem::getItemId, Function.identity()));
         long deadline = System.nanoTime() + Duration.ofMillis(llmProperties.totalBudgetMs()).toNanos();
@@ -58,6 +58,15 @@ public class FallbackLlmClient implements LlmClient {
             if (remaining.toMillis() < 300) {
                 log.warn("LLM süre bütçesi doldu, rule-based yanıta geçiliyor");
                 break;
+            }
+
+            String userPrompt = fullUserPrompt;
+            int contextLimit = provider.maxContextItems();
+            if (contextLimit > 0 && contextLimit < safeItems.size()) {
+                List<MenuItem> shortlist = ruleBased.rankByRelevance(userQuery, safeItems).stream()
+                        .limit(contextLimit)
+                        .toList();
+                userPrompt = promptBuilder.userPrompt(userQuery, selectedAllergens, shortlist);
             }
 
             long start = System.nanoTime();

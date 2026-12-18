@@ -39,11 +39,7 @@ public class RuleBasedLlmClient implements LlmClient {
                 ? props.ai().maxRecommendations()
                 : 3;
 
-        String q = userQuery == null ? "" : userQuery.toLowerCase(Locale.ROOT);
-        List<MenuItem> top = safeItems.stream()
-                .sorted(Comparator
-                        .<MenuItem>comparingInt(item -> scoreItem(item, q)).reversed()
-                        .thenComparing(MenuItem::getItemId))
+        List<MenuItem> top = rankByRelevance(userQuery, safeItems).stream()
                 .limit(limit)
                 .toList();
 
@@ -57,6 +53,19 @@ public class RuleBasedLlmClient implements LlmClient {
                 : "Allergen-safe recommendations (excluding " + String.join(", ", selectedAllergens) + "): ";
 
         return new LlmResult(allergenPrefix + itemList + ".", ids, provider);
+    }
+
+    /**
+     * Orders items by keyword relevance to the query (most relevant first, ties by item id).
+     * Also reused as a lightweight retrieval step that shortlists the menu for small local LLMs.
+     */
+    public List<MenuItem> rankByRelevance(String userQuery, List<MenuItem> items) {
+        String q = userQuery == null ? "" : userQuery.toLowerCase(Locale.ROOT);
+        return items.stream()
+                .sorted(Comparator
+                        .<MenuItem>comparingInt(item -> scoreItem(item, q)).reversed()
+                        .thenComparing(MenuItem::getItemId))
+                .toList();
     }
 
     private int scoreItem(MenuItem item, String query) {

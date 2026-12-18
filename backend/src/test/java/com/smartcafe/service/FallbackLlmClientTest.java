@@ -19,6 +19,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -145,6 +147,20 @@ class FallbackLlmClientTest {
 
         assertThat(result.provider()).isEqualTo("ollama");
         verify(cloud, never()).generate(anyString(), anyString(), any());
+    }
+
+    @Test
+    void sendsRelevantShortlistToProvidersWithSmallContext() {
+        when(cloud.isEnabled()).thenReturn(false);
+        when(ollama.maxContextItems()).thenReturn(1);
+        when(ollama.generate(anyString(), anyString(), any()))
+                .thenReturn(Optional.of(new LlmResponseParser.ParsedReply("", List.of(5))));
+
+        LlmClient.LlmResult result = client.recommend("iced oat latte", List.of(), safeItems);
+
+        assertThat(result.provider()).isEqualTo("ollama");
+        verify(promptBuilder).userPrompt(eq("iced oat latte"), anyList(),
+                argThat((List<MenuItem> items) -> items.size() == 1 && items.get(0).getItemId() == 5));
     }
 
     private static MenuItem item(int id, String name, String price) {
