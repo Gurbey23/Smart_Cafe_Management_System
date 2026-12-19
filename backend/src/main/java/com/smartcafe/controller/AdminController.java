@@ -5,6 +5,7 @@ import com.smartcafe.dto.menu.AvailabilityRequest;
 import com.smartcafe.dto.menu.MenuItemRequest;
 import com.smartcafe.dto.menu.MenuItemResponse;
 import com.smartcafe.dto.table.TableResponse;
+import com.smartcafe.dto.table.TableStatusUpdateRequest;
 import com.smartcafe.service.AdminSummaryService;
 import com.smartcafe.service.MenuService;
 import com.smartcafe.service.TableTrackingService;
@@ -49,6 +50,14 @@ public class AdminController {
     @Operation(summary = "Generate a new QR token and 4-digit fallback code for a table")
     public ResponseEntity<TableResponse> rotateQr(@PathVariable Integer tableId) {
         return ResponseEntity.ok(tableTrackingService.rotateQr(tableId));
+    }
+
+    @PatchMapping("/tables/{tableId}/status")
+    @Operation(summary = "Update a table status (VACANT, OCCUPIED, RESERVED) as manager")
+    public ResponseEntity<TableResponse> updateTableStatus(
+            @PathVariable Integer tableId,
+            @Valid @RequestBody TableStatusUpdateRequest request) {
+        return ResponseEntity.ok(tableTrackingService.updateTableStatus(tableId, request.status()));
     }
 
     @PostMapping("/menu")

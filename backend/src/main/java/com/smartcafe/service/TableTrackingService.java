@@ -147,6 +147,41 @@ public class TableTrackingService {
         return TableResponse.adminView(table, now, countActiveOrders(tableId));
     }
 
+    @Transactional
+    public TableResponse updateTableStatus(Integer tableId, TableStatus newStatus) {
+        CafeTable table = cafeTableRepository.findByIdForUpdate(tableId)
+                .orElseThrow(() -> new ResourceNotFoundException("Table not found: " + tableId));
+
+        Instant now = clock.instant();
+        if (newStatus == TableStatus.VACANT) {
+            if (orderRepository.existsByTableTableIdAndStatusIn(tableId, ACTIVE_ORDER_STATUSES)) {
+                throw new ConflictException("Cannot mark table vacant while active or unpaid orders exist.");
+            }
+            table.setStatus(TableStatus.VACANT);
+            table.setSessionExpiresAt(null);
+            table.setSessionExtended(false);
+            table.setWaiterAlertSent(false);
+        } else if (newStatus == TableStatus.RESERVED) {
+            if (orderRepository.existsByTableTableIdAndStatusIn(tableId, ACTIVE_ORDER_STATUSES)) {
+                throw new ConflictException("Cannot mark table reserved while active or unpaid orders exist.");
+            }
+            table.setStatus(TableStatus.RESERVED);
+            table.setSessionExpiresAt(null);
+            table.setSessionExtended(false);
+            table.setWaiterAlertSent(false);
+        } else {
+            if (table.getStatus() != TableStatus.OCCUPIED || table.getSessionExpiresAt() == null) {
+                table.setSessionExpiresAt(now.plus(props.table().sessionMinutes(), ChronoUnit.MINUTES));
+                table.setSessionExtended(false);
+                table.setWaiterAlertSent(false);
+            }
+            table.setStatus(TableStatus.OCCUPIED);
+        }
+        table.setUpdatedAt(now);
+
+        return TableResponse.adminView(table, now, countActiveOrders(tableId));
+    }
+
     @Transactional(readOnly = true)
     public List<TableResponse> getPublicTableMap() {
         Instant now = clock.instant();
