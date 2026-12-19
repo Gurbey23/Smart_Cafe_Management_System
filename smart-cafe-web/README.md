@@ -23,7 +23,10 @@ through REST APIs.
 ## Customer Features
 
 - QR code and four-digit table code entry
-- Table session countdown and one-time extension
+- Centralized table session countdown
+- One-time manual or automatic table session extension
+- Animated and dismissible session extension notifications
+- Table session validation before ordering and payment
 - Digital menu and category filtering
 - Product customization and size selection
 - Add-ons and removable ingredients
@@ -51,6 +54,9 @@ through REST APIs.
 - Product image upload
 - Allergen and add-on assignments
 - Table QR code management
+- Word-prefix product search
+- Live table status monitoring
+- Table vacating with active order validation
 
 ## Installation
 
@@ -116,6 +122,21 @@ npm run lint
   from the backend.
 - QR codes use the current frontend origin. Access from
   other devices requires a reachable frontend address.
+
+## Backend Integration Notes
+
+- Automatic table session extension is currently triggered
+  by the active web client.
+- Server-side enforcement of table session expiration during
+  order creation and payment requires additional backend support.
+- Manager table management supports live table monitoring
+  and changing eligible tables to VACANT.
+- RESERVED and OCCUPIED status updates require additional
+  manager API endpoints.
+- Stock-related API errors are displayed to customers.
+  Detailed cancellation reasons require backend support.
+- Savory Bites is used as the frontend display label while
+  preserving the original backend category value.
 
 ## Developer
 

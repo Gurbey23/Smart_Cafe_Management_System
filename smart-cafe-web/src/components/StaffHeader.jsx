@@ -1,11 +1,7 @@
-import { Link } from "react-router-dom";
-
 export default function StaffHeader({ staff, onLogout }) {
   return (
     <header className="customer-header">
-      <Link to="/" className="brand">
-        Smart Café
-      </Link>
+      <span className="brand">Smart Café</span>
 
       <div className="staff-header-info">
         <span className="role-badge">{staff.role}</span>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { categoryLabel } from "../services/categoryLabels";
 import { Link, useParams } from "react-router-dom";
 import CustomerHeader from "../components/CustomerHeader";
 import ProductDetails from "./ProductDetails";
@@ -91,7 +92,7 @@ export default function MenuPage({
                   }
                   onClick={() => setCategory(name)}
                 >
-                  {name}
+                  {categoryLabel(name)}
                 </button>
               ))}
             </div>
@@ -116,7 +117,7 @@ export default function MenuPage({
           </aside>
 
           <section className="products-section">
-            <h2>{category}</h2>
+            <h2>{categoryLabel(category)}</h2>
 
             <p className="product-count">
               {filteredProducts.length} products · Browse by category

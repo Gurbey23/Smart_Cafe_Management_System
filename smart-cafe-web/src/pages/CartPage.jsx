@@ -1,9 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import {
+  useTableSession,
+  getTableSessionError,
+} from "../services/tableSession";
 import CustomerHeader from "../components/CustomerHeader";
 import {
   createOrder,
   getOrders,
+  getOrder,
   cancelOrder,
   simulatePayment,
 } from "../services/api";
@@ -12,11 +17,13 @@ import "../styles/cart.css";
 
 export default function CartPage({ table, cart, setCart }) {
   const navigate = useNavigate();
+  const { updateTable, refreshTable } = useTableSession();
   const guestSessionId = getGuestSessionId();
 
   const [note, setNote] = useState("");
   const [order, setOrder] = useState(null);
   const [now, setNow] = useState(Date.now);
+  const tableError = getTableSessionError(table, now);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -42,6 +49,7 @@ export default function CartPage({ table, cart, setCart }) {
             new Date(item.expiresAt).getTime() > Date.now(),
         );
 
+        setNow(Date.now());
         setOrder(pending || null);
       })
       .catch((err) => {
@@ -64,6 +72,49 @@ export default function CartPage({ table, cart, setCart }) {
     return () => clearInterval(timer);
   }, []);
 
+  const orderId = order?.orderId;
+  const orderStatus = order?.status;
+
+  useEffect(() => {
+    if (!orderId || orderStatus !== "UNDER_REVIEW" || busy) {
+      return;
+    }
+
+    let active = true;
+    let running = false;
+
+    async function refreshOrder() {
+      if (running) return;
+
+      running = true;
+
+      try {
+        const latest = await getOrder(orderId, guestSessionId);
+
+        if (active) {
+          setOrder((previous) =>
+            previous?.orderId === orderId && previous.status === "UNDER_REVIEW"
+              ? latest
+              : previous,
+          );
+        }
+      } catch {
+        // Keep the last known order information.
+      } finally {
+        running = false;
+      }
+    }
+
+    refreshOrder();
+
+    const interval = setInterval(refreshOrder, 2000);
+
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [orderId, orderStatus, guestSessionId, busy]);
+
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   const total = cart.reduce(
@@ -71,9 +122,15 @@ export default function CartPage({ table, cart, setCart }) {
     0,
   );
 
-  const remaining = order?.expiresAt
-    ? Math.max(0, Math.ceil((new Date(order.expiresAt).getTime() - now) / 1000))
-    : 0;
+  const remaining =
+    order?.status === "UNDER_REVIEW" && order.expiresAt
+      ? Math.max(
+          0,
+          Math.ceil((new Date(order.expiresAt).getTime() - now) / 1000),
+        )
+      : 0;
+
+  const canPay = order?.status === "UNDER_REVIEW" && remaining > 0;
 
   const timeText =
     String(Math.floor(remaining / 60)).padStart(2, "0") +
@@ -110,6 +167,13 @@ export default function CartPage({ table, cart, setCart }) {
     setError("");
 
     try {
+      const latestTable = await refreshTable();
+      const sessionError = getTableSessionError(latestTable);
+
+      if (sessionError) {
+        throw new Error(sessionError);
+      }
+
       const result = await createOrder({
         tableId: table.tableId,
         guestSessionId,
@@ -128,11 +192,19 @@ export default function CartPage({ table, cart, setCart }) {
       setCart([]);
       setNote("");
     } catch (err) {
+      const isStockError =
+        err.status === 409 && /out of stock|unavailable/i.test(err.message);
+
+      if (isStockError) {
+        setError(`Out of stock. ${err.message}`);
+        return;
+      }
+
       setError(err.message);
 
       if (err.status === 409) {
         try {
-          const orders = await getOrders(guestSessionId);
+          const orders = await getOrders(guestSessionId, table.tableId);
 
           const existing = orders.find(
             (item) =>
@@ -141,6 +213,7 @@ export default function CartPage({ table, cart, setCart }) {
           );
 
           if (existing) {
+            setNow(Date.now());
             setOrder(existing);
             setError("Please complete your pending order first.");
           }
@@ -153,24 +226,55 @@ export default function CartPage({ table, cart, setCart }) {
     }
   }
 
+  function returnToCart() {
+    setOrder(null);
+    setError("");
+    setPaymentFailed(false);
+
+    setCard({
+      cardHolderName: "",
+      cardNumber: "",
+      expiry: "",
+      cvv: "",
+    });
+  }
+
   async function handleCancel() {
     if (!order || busy) return;
+
+    if (order.status !== "UNDER_REVIEW") {
+      returnToCart();
+      return;
+    }
 
     setBusy(true);
     setError("");
 
     try {
+      const latest = await getOrder(order.orderId, guestSessionId);
+
+      if (latest.status !== "UNDER_REVIEW") {
+        returnToCart();
+        return;
+      }
+
       await cancelOrder(order.orderId, guestSessionId);
 
-      setOrder(null);
-      setPaymentFailed(false);
-      setCard({
-        cardHolderName: "",
-        cardNumber: "",
-        expiry: "",
-        cvv: "",
-      });
+      returnToCart();
     } catch (err) {
+      if (err.status === 409) {
+        try {
+          const latest = await getOrder(order.orderId, guestSessionId);
+
+          if (latest.status !== "UNDER_REVIEW") {
+            returnToCart();
+            return;
+          }
+        } catch {
+          // Keep the original error.
+        }
+      }
+
       setError(err.message);
     } finally {
       setBusy(false);
@@ -180,15 +284,33 @@ export default function CartPage({ table, cart, setCart }) {
   async function handlePayment(event) {
     event.preventDefault();
 
-    if (!order || remaining === 0 || busy) return;
+    if (!order || !canPay || busy) return;
 
     setBusy(true);
     setError("");
     setPaymentFailed(false);
 
     try {
+      const latestTable = await refreshTable();
+      const sessionError = getTableSessionError(latestTable);
+
+      if (sessionError) {
+        throw new Error(sessionError);
+      }
+
+      const latestOrder = await getOrder(order.orderId, guestSessionId);
+
+      if (latestOrder.status !== "UNDER_REVIEW") {
+        setOrder(latestOrder);
+        return;
+      }
+
+      if (new Date(latestOrder.expiresAt).getTime() <= Date.now()) {
+        throw new Error("Your payment window has expired.");
+      }
+
       const receipt = await simulatePayment({
-        orderId: order.orderId,
+        orderId: latestOrder.orderId,
         guestSessionId,
         ...card,
       });
@@ -200,8 +322,41 @@ export default function CartPage({ table, cart, setCart }) {
         cvv: "",
       });
 
+      updateTable({
+        ...latestTable,
+        sessionExpiresAt: null,
+        remainingSeconds: null,
+        waiterAlertSent: false,
+        updatedAt: receipt.paidAt,
+      });
+
+      refreshTable().catch(() => {});
+
       navigate("/orders", { state: { receipt } });
     } catch (err) {
+      if (err.status === 409) {
+        try {
+          const latest = await getOrder(order.orderId, guestSessionId);
+
+          if (latest.status !== "UNDER_REVIEW") {
+            setOrder(latest);
+            setError("");
+            return;
+          }
+        } catch {
+          // Keep the original error.
+        }
+
+        if (/current status:\s*cancelled/i.test(err.message)) {
+          setOrder((previous) =>
+            previous ? { ...previous, status: "CANCELLED" } : previous,
+          );
+
+          setError("");
+          return;
+        }
+      }
+
       setError(err.message);
 
       if (err.status === 402) {
@@ -213,10 +368,57 @@ export default function CartPage({ table, cart, setCart }) {
   }
 
   function updateCard(event) {
-    setCard((previous) => ({
-      ...previous,
-      [event.target.name]: event.target.value,
-    }));
+    const { name, value } = event.target;
+
+    setCard((previous) => {
+      let formattedValue = value;
+
+      if (name === "cardNumber") {
+        let digits = value.replace(/\D/g, "").slice(0, 16);
+
+        if (
+          previous.cardNumber.endsWith(" ") &&
+          value === previous.cardNumber.slice(0, -1)
+        ) {
+          digits = digits.slice(0, -1);
+        }
+
+        formattedValue = digits.match(/.{1,4}/g)?.join(" ") || "";
+
+        if (
+          digits.length > 0 &&
+          digits.length < 16 &&
+          digits.length % 4 === 0
+        ) {
+          formattedValue += " ";
+        }
+      }
+
+      if (name === "expiry") {
+        let digits = value.replace(/\D/g, "").slice(0, 4);
+
+        if (
+          previous.expiry.endsWith("/") &&
+          value === previous.expiry.slice(0, -1)
+        ) {
+          digits = digits.slice(0, -1);
+        }
+
+        formattedValue =
+          digits.length >= 2
+            ? `${digits.slice(0, 2)}/${digits.slice(2)}`
+            : digits;
+      }
+
+      if (name === "cvv") {
+        formattedValue = value.replace(/\D/g, "").slice(0, 3);
+      }
+
+      return {
+        ...previous,
+        [name]: formattedValue,
+      };
+    });
   }
 
   return (
@@ -229,6 +431,11 @@ export default function CartPage({ table, cart, setCart }) {
         </Link>
 
         <h1>{order ? "Payment" : "Shopping cart"}</h1>
+        {tableError && (
+          <p className="error-message" role="alert">
+            {tableError}
+          </p>
+        )}
 
         {error && (
           <p className="error-message" role="alert">
@@ -245,13 +452,21 @@ export default function CartPage({ table, cart, setCart }) {
 
               <div className="payment-timer">
                 <strong>
-                  {remaining > 0 ? "Under review" : "Time expired"}
+                  {order.status === "CANCELLED"
+                    ? "Order cancelled"
+                    : order.status === "EXPIRED"
+                      ? "Time expired"
+                      : order.status !== "UNDER_REVIEW"
+                        ? "Payment unavailable"
+                        : remaining > 0
+                          ? "Under review"
+                          : "Time expired"}
                 </strong>
                 <span>{timeText}</span>
                 <p>Complete your payment within the payment window.</p>
               </div>
 
-              {remaining > 0 ? (
+              {canPay ? (
                 <form className="payment-form" onSubmit={handlePayment}>
                   <h3>Mock card payment</h3>
 
@@ -291,11 +506,12 @@ export default function CartPage({ table, cart, setCart }) {
 
                   <div className="payment-fields">
                     <label>
-                      Expiry (MM/YY)
+                      Expiration Date (MM/YY)
                       <input
                         name="expiry"
                         value={card.expiry}
                         onChange={updateCard}
+                        inputMode="numeric"
                         placeholder="12/29"
                         maxLength={5}
                         required
@@ -319,7 +535,7 @@ export default function CartPage({ table, cart, setCart }) {
 
                   <button
                     className="checkout-button"
-                    disabled={busy}
+                    disabled={busy || Boolean(tableError)}
                     type="submit"
                   >
                     {busy
@@ -329,22 +545,28 @@ export default function CartPage({ table, cart, setCart }) {
                 </form>
               ) : (
                 <div>
-                  <p>Your payment window has expired.</p>
+                  <p className="error-message">
+                    {order.status === "CANCELLED"
+                      ? "This order has been cancelled and can no longer be paid."
+                      : order.status === "EXPIRED" ||
+                          order.status === "UNDER_REVIEW"
+                        ? "Your payment window has expired."
+                        : "This order is no longer awaiting payment."}
+                  </p>
 
                   <button
                     className="checkout-button"
-                    onClick={() => {
-                      setOrder(null);
-                      setError("");
-                      setPaymentFailed(false);
-                    }}
+                    onClick={handleCancel}
+                    disabled={busy}
                   >
-                    Return to cart
+                    {order.status === "CANCELLED"
+                      ? "Cancel order"
+                      : "Return to cart"}
                   </button>
                 </div>
               )}
 
-              {remaining > 0 && (
+              {canPay && (
                 <button
                   className="outline-button cancel-button"
                   onClick={handleCancel}
@@ -462,7 +684,7 @@ export default function CartPage({ table, cart, setCart }) {
               <button
                 className="checkout-button"
                 onClick={handleOrder}
-                disabled={cart.length === 0 || busy}
+                disabled={cart.length === 0 || busy || Boolean(tableError)}
               >
                 {busy ? "Placing order..." : "Place order"}
               </button>

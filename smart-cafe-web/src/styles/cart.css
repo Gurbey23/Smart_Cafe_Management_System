@@ -38,10 +38,21 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 24px;
   flex-wrap: wrap;
   border-bottom: 1px solid #dfd3c3;
   padding: 20px 0;
+}
+
+.checkout-item > div:first-child {
+  flex: 1;
+  min-width: 150px;
+}
+
+.checkout-item > strong {
+  white-space: nowrap;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .checkout-item h3 {
@@ -50,7 +61,8 @@
 }
 
 .checkout-item p {
-  margin: 5px 0;
+  margin: 8px 0;
+  line-height: 1.5;
 }
 
 .remove-button {
@@ -92,7 +104,7 @@
 }
 
 .customer-note textarea {
-  resize: vertical;
+  resize: none;
 }
 
 .checkout-button {
@@ -206,6 +218,10 @@
 }
 
 .receipt-card {
+  margin-bottom: 24px;
+}
+
+.receipt-card .success-message {
   margin-bottom: 24px;
 }
 

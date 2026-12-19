@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
-import { getTable, extendTable } from "../services/api";
+import { extendTable } from "../services/api";
+import { useTableSession } from "../services/tableSession";
 
 export default function CustomerHeader({ table, cartCount = 0 }) {
-  const [currentTable, setCurrentTable] = useState(table);
+  const { updateTable, refreshTable } = useTableSession();
+
   const [now, setNow] = useState(Date.now);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -18,32 +20,7 @@ export default function CustomerHeader({ table, cartCount = 0 }) {
     return () => clearInterval(interval);
   }, []);
 
-  useEffect(() => {
-    let active = true;
-
-    async function refreshTable() {
-      try {
-        const data = await getTable(tableId);
-
-        if (active) {
-          setCurrentTable(data);
-        }
-      } catch {
-        // Keep the last known table information.
-      }
-    }
-
-    refreshTable();
-
-    const interval = setInterval(refreshTable, 3000);
-
-    return () => {
-      active = false;
-      clearInterval(interval);
-    };
-  }, [tableId]);
-
-  const expiresAt = currentTable.sessionExpiresAt;
+  const expiresAt = table.sessionExpiresAt;
 
   const remainingSeconds = expiresAt
     ? Math.max(0, Math.ceil((new Date(expiresAt).getTime() - now) / 1000))
@@ -59,10 +36,13 @@ export default function CustomerHeader({ table, cartCount = 0 }) {
 
     try {
       const updatedTable = await extendTable(tableId);
-      setCurrentTable(updatedTable);
+
       setNow(Date.now());
+      updateTable(updatedTable);
     } catch (err) {
       setError(err.message);
+
+      await refreshTable().catch(() => {});
     } finally {
       setLoading(false);
     }
@@ -90,12 +70,12 @@ export default function CustomerHeader({ table, cartCount = 0 }) {
                 : "table-timer"
             }
           >
-            {currentTable.tableNumber}
+            {table.tableNumber}
 
             {expiresAt && ` · ${minutes}:${seconds}`}
           </span>
 
-          {expiresAt && !currentTable.sessionExtended && (
+          {expiresAt && !table.sessionExtended && remainingSeconds > 0 && (
             <button
               className="extend-button"
               onClick={handleExtend}
@@ -117,14 +97,14 @@ export default function CustomerHeader({ table, cartCount = 0 }) {
         </p>
       )}
 
-      {expiresAt && remainingSeconds === 0 && (
-        <p className="timer-message error-message">
-          Your table session time has expired.
-          {!currentTable.sessionExtended
-            ? " You can extend it once."
-            : " Please contact a staff member."}
-        </p>
-      )}
+      {expiresAt &&
+        remainingSeconds === 0 &&
+        (table.sessionExtended ||
+          now >= new Date(expiresAt).getTime() + 180000) && (
+          <p className="timer-message error-message" role="alert">
+            Your table session time has expired. Please contact a staff member.
+          </p>
+        )}
     </>
   );
 }

@@ -54,15 +54,6 @@ export default function MenuItemForm({
     );
   }
 
-  function toggleTrace(id) {
-    change(
-      "allergens",
-      form.allergens.map((a) =>
-        a.allergenId === id ? { ...a, containsTrace: !a.containsTrace } : a,
-      ),
-    );
-  }
-
   function updateSize(index, field, value) {
     change(
       "sizes",
@@ -333,17 +324,6 @@ export default function MenuItemForm({
                     />
                     {allergen.name}
                   </label>
-
-                  {selected && (
-                    <label className="admin-check">
-                      <input
-                        type="checkbox"
-                        checked={selected.containsTrace}
-                        onChange={() => toggleTrace(allergen.allergenId)}
-                      />
-                      Contains trace
-                    </label>
-                  )}
                 </div>
               );
             })}
