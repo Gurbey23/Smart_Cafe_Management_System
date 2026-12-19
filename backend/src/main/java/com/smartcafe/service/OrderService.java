@@ -68,6 +68,10 @@ public class OrderService {
         if (table.getStatus() == TableStatus.RESERVED) {
             throw new ConflictException("Cannot place an order on a reserved table.");
         }
+        Instant now = clock.instant();
+        if (table.getSessionExpiresAt() != null && !table.getSessionExpiresAt().isAfter(now)) {
+            throw new ConflictException("Table session has expired. Please start a new session.");
+        }
 
         if (orderRepository.existsByGuestSessionIdAndStatus(guestSessionId, OrderStatus.UNDER_REVIEW)) {
             throw new ConflictException("This guest session already has an open order awaiting payment (UNDER_REVIEW).");
@@ -95,7 +99,6 @@ public class OrderService {
             }
         }
 
-        Instant now = clock.instant();
         Order order = new Order();
         order.setOrderCode(generateUniqueOrderCode());
         order.setTable(table);

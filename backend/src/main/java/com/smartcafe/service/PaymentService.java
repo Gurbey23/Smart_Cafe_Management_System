@@ -55,6 +55,9 @@ public class PaymentService {
         if (order.getExpiresAt().isBefore(now)) {
             throw new ConflictException("Order payment window has expired.");
         }
+        if (order.getTable().getSessionExpiresAt() != null && !order.getTable().getSessionExpiresAt().isAfter(now)) {
+            throw new ConflictException("Table session has expired. Please start a new session.");
+        }
 
         String digits = request.cardNumber().replaceAll("[\\s-]+", "");
         String maskedCard = maskCard(digits);
