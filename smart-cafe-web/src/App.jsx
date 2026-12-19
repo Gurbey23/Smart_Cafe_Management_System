@@ -12,6 +12,11 @@ import StaffLoginPage from "./pages/StaffLoginPage";
 import BaristaPage from "./pages/BaristaPage";
 import AdminPage from "./pages/AdminPage";
 
+import TableSessionNotice from "./components/TableSessionNotice";
+import { getTable } from "./services/api";
+import { TableSessionContext } from "./services/tableSession";
+import useAutomaticTableExtension from "./services/useAutomaticTableExtension";
+
 import "./styles/welcome.css";
 import "./styles/staff.css";
 
@@ -55,6 +60,76 @@ function App() {
     sessionStorage.setItem("cart", JSON.stringify(cart));
   }, [cart]);
 
+  const tableId = table?.tableId;
+
+  const updateTable = useCallback((updatedTable) => {
+    setTable((previous) => {
+      if (previous?.tableId !== updatedTable.tableId) {
+        return previous;
+      }
+
+      if (
+        previous.updatedAt &&
+        updatedTable.updatedAt &&
+        Date.parse(updatedTable.updatedAt) < Date.parse(previous.updatedAt)
+      ) {
+        return previous;
+      }
+
+      return updatedTable;
+    });
+  }, []);
+
+  const refreshTable = useCallback(async () => {
+    if (!tableId) return null;
+
+    const updatedTable = await getTable(tableId);
+
+    updateTable(updatedTable);
+
+    return updatedTable;
+  }, [tableId, updateTable]);
+
+  const { notice, dismissNotice } = useAutomaticTableExtension(
+    table,
+    refreshTable,
+    updateTable,
+  );
+
+  useEffect(() => {
+    if (!tableId) return;
+
+    let running = false;
+
+    async function refresh() {
+      if (running) return;
+
+      running = true;
+
+      try {
+        await refreshTable();
+      } catch {
+        // Keep the last known table information.
+      } finally {
+        running = false;
+      }
+    }
+
+    refresh();
+
+    const interval = setInterval(refresh, 2000);
+
+    return () => clearInterval(interval);
+  }, [tableId, refreshTable]);
+
+  useEffect(() => {
+    if (table) {
+      sessionStorage.setItem("activeTable", JSON.stringify(table));
+    } else {
+      sessionStorage.removeItem("activeTable");
+    }
+  }, [table]);
+
   function handleTableEnter(tableData) {
     if (table?.tableId !== tableData.tableId) {
       setCart([]);
@@ -93,114 +168,122 @@ function App() {
   }, [staff, handleLogout]);
 
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route
-          path="/"
-          element={<WelcomePage onTableEnter={handleTableEnter} />}
+    <TableSessionContext.Provider value={{ updateTable, refreshTable }}>
+      <BrowserRouter>
+        <TableSessionNotice
+          notice={notice}
+          tableId={tableId}
+          onDismiss={dismissNotice}
         />
 
-        <Route
-          path="/t/:token"
-          element={<QrEntryPage onTableEnter={handleTableEnter} />}
-        />
+        <Routes>
+          <Route
+            path="/"
+            element={<WelcomePage onTableEnter={handleTableEnter} />}
+          />
 
-        <Route
-          path="/menu/:id?"
-          element={
-            table ? (
-              <MenuPage
-                table={table}
-                cart={cart}
-                onAddToCart={addToCart}
-                selectedAllergens={selectedAllergens}
-                setSelectedAllergens={setSelectedAllergens}
-              />
-            ) : (
-              <Navigate to="/" replace />
-            )
-          }
-        />
+          <Route
+            path="/t/:token"
+            element={<QrEntryPage onTableEnter={handleTableEnter} />}
+          />
 
-        <Route
-          path="/cart"
-          element={
-            table ? (
-              <CartPage
-                key={table.tableId}
-                table={table}
-                cart={cart}
-                setCart={setCart}
-              />
-            ) : (
-              <Navigate to="/" replace />
-            )
-          }
-        />
+          <Route
+            path="/menu/:id?"
+            element={
+              table ? (
+                <MenuPage
+                  table={table}
+                  cart={cart}
+                  onAddToCart={addToCart}
+                  selectedAllergens={selectedAllergens}
+                  setSelectedAllergens={setSelectedAllergens}
+                />
+              ) : (
+                <Navigate to="/" replace />
+              )
+            }
+          />
 
-        <Route
-          path="/orders"
-          element={
-            table ? (
-              <OrdersPage table={table} cart={cart} />
-            ) : (
-              <Navigate to="/" replace />
-            )
-          }
-        />
+          <Route
+            path="/cart"
+            element={
+              table ? (
+                <CartPage
+                  key={table.tableId}
+                  table={table}
+                  cart={cart}
+                  setCart={setCart}
+                />
+              ) : (
+                <Navigate to="/" replace />
+              )
+            }
+          />
 
-        <Route
-          path="/ai"
-          element={
-            table ? (
-              <AiPage
-                key={table.tableId}
-                table={table}
-                cart={cart}
-                selectedAllergens={selectedAllergens}
-                setSelectedAllergens={setSelectedAllergens}
-              />
-            ) : (
-              <Navigate to="/" replace />
-            )
-          }
-        />
+          <Route
+            path="/orders"
+            element={
+              table ? (
+                <OrdersPage table={table} cart={cart} />
+              ) : (
+                <Navigate to="/" replace />
+              )
+            }
+          />
 
-        <Route
-          path="/map"
-          element={<TableMapPage table={table} cart={cart} />}
-        />
+          <Route
+            path="/ai"
+            element={
+              table ? (
+                <AiPage
+                  key={table.tableId}
+                  table={table}
+                  cart={cart}
+                  selectedAllergens={selectedAllergens}
+                  setSelectedAllergens={setSelectedAllergens}
+                />
+              ) : (
+                <Navigate to="/" replace />
+              )
+            }
+          />
 
-        <Route
-          path="/staff/login"
-          element={<StaffLoginPage onLogin={handleStaffLogin} />}
-        />
+          <Route
+            path="/map"
+            element={<TableMapPage table={table} cart={cart} />}
+          />
 
-        <Route
-          path="/barista"
-          element={
-            staff?.role === "BARISTA" ? (
-              <BaristaPage staff={staff} onLogout={handleLogout} />
-            ) : (
-              <Navigate to="/staff/login" replace />
-            )
-          }
-        />
+          <Route
+            path="/staff/login"
+            element={<StaffLoginPage onLogin={handleStaffLogin} />}
+          />
 
-        <Route
-          path="/admin"
-          element={
-            staff?.role === "MANAGER" ? (
-              <AdminPage staff={staff} onLogout={handleLogout} />
-            ) : (
-              <Navigate to="/staff/login" replace />
-            )
-          }
-        />
+          <Route
+            path="/barista"
+            element={
+              staff?.role === "BARISTA" ? (
+                <BaristaPage staff={staff} onLogout={handleLogout} />
+              ) : (
+                <Navigate to="/staff/login" replace />
+              )
+            }
+          />
 
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </BrowserRouter>
+          <Route
+            path="/admin"
+            element={
+              staff?.role === "MANAGER" ? (
+                <AdminPage staff={staff} onLogout={handleLogout} />
+              ) : (
+                <Navigate to="/staff/login" replace />
+              )
+            }
+          />
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </TableSessionContext.Provider>
   );
 }
 

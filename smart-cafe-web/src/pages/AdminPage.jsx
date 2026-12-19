@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
+import { categoryLabel } from "../services/categoryLabels";
 import { QRCodeSVG } from "qrcode.react";
 import StaffHeader from "../components/StaffHeader";
 import MenuItemForm from "../components/MenuItemForm";
+import AdminTableManagement from "../components/AdminTableManagement";
 
 import {
   getMenu,
@@ -16,6 +18,7 @@ import {
   uploadMenuImage,
   getAdminTables,
   rotateTableQr,
+  markTableVacant,
 } from "../services/api";
 
 import "../styles/admin.css";
@@ -27,6 +30,7 @@ const sections = [
   "Menu management",
   "Stock management",
   "Add-ons",
+  "Table management",
   "Table QR codes",
 ];
 
@@ -107,6 +111,48 @@ export default function AdminPage({ staff, onLogout }) {
       active = false;
     };
   }, [token, onLogout]);
+
+  useEffect(() => {
+    if (section !== "Table management" || busy) {
+      return;
+    }
+
+    let active = true;
+    let running = false;
+
+    async function loadTables() {
+      if (running) return;
+
+      running = true;
+
+      try {
+        const result = await getAdminTables(token);
+
+        if (active) {
+          setTables(result);
+        }
+      } catch (err) {
+        if (active) {
+          setError(err.message);
+
+          if (err.status === 401) {
+            onLogout();
+          }
+        }
+      } finally {
+        running = false;
+      }
+    }
+
+    loadTables();
+
+    const interval = setInterval(loadTables, 3000);
+
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [section, token, busy, onLogout]);
 
   async function execute(action, successMessage) {
     if (busy) return false;
@@ -232,6 +278,16 @@ export default function AdminPage({ staff, onLogout }) {
     );
   }
 
+  async function handleVacate(table) {
+    if (!window.confirm(`Mark table ${table.tableNumber} as vacant?`)) {
+      return;
+    }
+
+    await execute(
+      () => markTableVacant(table.tableId, token),
+      `Table ${table.tableNumber} marked as vacant.`,
+    );
+  }
   async function handleRotate(table) {
     if (!window.confirm(`Generate a new QR code for ${table.tableNumber}?`)) {
       return;
@@ -243,12 +299,22 @@ export default function AdminPage({ staff, onLogout }) {
     );
   }
 
-  const filteredProducts = products.filter((item) =>
-    `${item.name} ${item.category}`
+  const words = (text) =>
+    String(text ?? "")
       .toLowerCase()
-      .includes(search.toLowerCase()),
-  );
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter(Boolean);
 
+  const wanted = words(search);
+
+  const matches = (text) =>
+    wanted.every((query) => words(text).some((word) => word.startsWith(query)));
+
+  const byName = products.filter((item) => matches(item.name));
+
+  const filteredProducts = byName.length
+    ? byName
+    : products.filter((item) => matches(categoryLabel(item.category)));
   function renderDashboard() {
     if (!summary) return <p>No summary available.</p>;
 
@@ -368,7 +434,7 @@ export default function AdminPage({ staff, onLogout }) {
                     </div>
                   </td>
 
-                  <td>{item.category}</td>
+                  <td>{categoryLabel(item.category)}</td>
                   <td>₺{Number(item.price).toFixed(2)}</td>
 
                   <td className={item.lowStock ? "low-stock-text" : ""}>
@@ -637,6 +703,13 @@ export default function AdminPage({ staff, onLogout }) {
               {section === "Menu management" && renderMenu()}
               {section === "Stock management" && renderStock()}
               {section === "Add-ons" && renderAddOns()}
+              {section === "Table management" && (
+                <AdminTableManagement
+                  tables={tables}
+                  busy={busy}
+                  onVacate={handleVacate}
+                />
+              )}
               {section === "Table QR codes" && renderQrCodes()}
             </>
           )}

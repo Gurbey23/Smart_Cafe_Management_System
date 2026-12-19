@@ -364,27 +364,105 @@
     padding: 8px;
     font-size: 12px;
   }
+}
+.cart-preview-items {
+  padding: 12px 0;
+}
 
-  .cart-preview-items {
-    padding: 12px 0;
+.cart-preview-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 0;
+  border-bottom: 1px solid #e8dfd3;
+  font-size: 14px;
+}
+
+.cart-preview-item small {
+  color: #786b60;
+  line-height: 1.5;
+}
+
+.cart-preview-item span {
+  color: #493326;
+  font-weight: 600;
+}
+
+.session-notice {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  width: min(560px, calc(100% - 32px));
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px;
+  background: #e7f5ed;
+  color: #216647;
+  border: 1px solid #a8d5b8;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  animation: session-notice-animation 5.55s ease both;
+}
+
+.session-notice-content strong {
+  display: block;
+  font-size: 16px;
+  margin-bottom: 6px;
+}
+
+.session-notice-content p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.session-notice-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  background: transparent;
+  color: #216647;
+  border: none;
+  border-radius: 6px;
+  font-size: 24px;
+  cursor: pointer;
+}
+
+.session-notice-close:hover {
+  background: #cfe9d8;
+}
+
+@keyframes session-notice-animation {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -150%);
   }
 
-  .cart-preview-item {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 12px 0;
-    border-bottom: 1px solid #e8dfd3;
-    font-size: 14px;
+  4.5% {
+    opacity: 1;
+    transform: translate(-50%, 0);
   }
 
-  .cart-preview-item small {
-    color: #786b60;
-    line-height: 1.5;
+  94.6% {
+    opacity: 1;
+    transform: translate(-50%, 0);
   }
 
-  .cart-preview-item span {
-    color: #493326;
-    font-weight: 600;
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .session-notice {
+    animation: none;
   }
 }

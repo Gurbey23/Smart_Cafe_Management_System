@@ -1,11 +1,12 @@
 const SESSION_KEY = "guestSessionId";
 
 export function getGuestSessionId() {
-  let guestSessionId = localStorage.getItem(SESSION_KEY);
+  let guestSessionId = sessionStorage.getItem(SESSION_KEY);
 
   if (!guestSessionId) {
     guestSessionId = crypto.randomUUID();
-    localStorage.setItem(SESSION_KEY, guestSessionId);
+
+    sessionStorage.setItem(SESSION_KEY, guestSessionId);
   }
 
   return guestSessionId;

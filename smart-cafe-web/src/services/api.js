@@ -256,3 +256,10 @@ export function rotateTableQr(id, token) {
     headers: adminHeaders(token),
   });
 }
+
+export function markTableVacant(tableId, token) {
+  return apiRequest(`/api/waiter/tables/${tableId}/vacant`, {
+    method: "PATCH",
+    headers: adminHeaders(token),
+  });
+}
