@@ -2,6 +2,7 @@ package com.smartcafe.service;
 
 import com.smartcafe.dto.menu.AllergenDto;
 import com.smartcafe.dto.menu.MenuAddOnDto;
+import com.smartcafe.dto.menu.MenuAddOnRequest;
 import com.smartcafe.dto.menu.MenuItemRequest;
 import com.smartcafe.dto.menu.MenuItemResponse;
 import com.smartcafe.dto.menu.MenuItemSizeDto;
@@ -82,6 +83,16 @@ public class MenuService {
         return menuAddOnRepository.findAllByOrderByAddonIdAsc().stream()
                 .map(MenuAddOnDto::from)
                 .toList();
+    }
+
+    @Transactional
+    public MenuAddOnDto createAddOn(MenuAddOnRequest request) {
+        MenuAddOn addOn = new MenuAddOn();
+        addOn.setName(request.name().trim());
+        addOn.setAddonGroup(request.addonGroup().trim());
+        addOn.setExtraPrice(request.extraPrice());
+        addOn.setAvailable(request.availableOrDefault());
+        return MenuAddOnDto.from(menuAddOnRepository.saveAndFlush(addOn));
     }
 
     @Transactional

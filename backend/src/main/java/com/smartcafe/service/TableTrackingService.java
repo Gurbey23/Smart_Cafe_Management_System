@@ -149,12 +149,17 @@ public class TableTrackingService {
 
     @Transactional
     public TableResponse updateTableStatus(Integer tableId, TableStatus newStatus) {
+        return updateTableStatus(tableId, newStatus, false);
+    }
+
+    @Transactional
+    public TableResponse updateTableStatus(Integer tableId, TableStatus newStatus, boolean force) {
         CafeTable table = cafeTableRepository.findByIdForUpdate(tableId)
                 .orElseThrow(() -> new ResourceNotFoundException("Table not found: " + tableId));
 
         Instant now = clock.instant();
         if (newStatus == TableStatus.VACANT) {
-            if (orderRepository.existsByTableTableIdAndStatusIn(tableId, ACTIVE_ORDER_STATUSES)) {
+            if (!force && orderRepository.existsByTableTableIdAndStatusIn(tableId, ACTIVE_ORDER_STATUSES)) {
                 throw new ConflictException("Cannot mark table vacant while active or unpaid orders exist.");
             }
             table.setStatus(TableStatus.VACANT);
@@ -162,7 +167,7 @@ public class TableTrackingService {
             table.setSessionExtended(false);
             table.setWaiterAlertSent(false);
         } else if (newStatus == TableStatus.RESERVED) {
-            if (orderRepository.existsByTableTableIdAndStatusIn(tableId, ACTIVE_ORDER_STATUSES)) {
+            if (!force && orderRepository.existsByTableTableIdAndStatusIn(tableId, ACTIVE_ORDER_STATUSES)) {
                 throw new ConflictException("Cannot mark table reserved while active or unpaid orders exist.");
             }
             table.setStatus(TableStatus.RESERVED);
