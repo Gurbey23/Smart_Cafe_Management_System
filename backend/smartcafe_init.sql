@@ -236,11 +236,11 @@ INSERT INTO menu_item (name, category, price, description, calories, ingredients
 ('Iced Oat Latte', 'Iced Drinks', 210.00,
  'Cold-brewed espresso poured over creamy oat milk and ice.', 140,
  'Cold-brewed espresso, oat milk, ice cubes.',
- '["Ice"]'::jsonb, 18, 5, TRUE),
+ '[]'::jsonb, 18, 5, TRUE),
 ('Iced Caramel Macchiato', 'Iced Drinks', 220.00,
  'Chilled milk layered with vanilla, espresso, and caramel drizzle.', 220,
  'Cold cow milk, vanilla flavoring, espresso, caramel drizzle, ice cubes.',
- '["Ice", "Caramel Drizzle"]'::jsonb, 16, 5, TRUE),
+ '["Caramel Drizzle"]'::jsonb, 16, 5, TRUE),
 ('Matcha Latte', 'Hot Coffee', 225.00,
  'Ceremonial Japanese matcha whisked with steamed milk.', 160,
  'Japanese matcha green tea powder, steamed cow milk, hot water.',
@@ -248,11 +248,11 @@ INSERT INTO menu_item (name, category, price, description, calories, ingredients
 ('Iced Soy Latte', 'Iced Drinks', 205.00,
  'Refreshing iced espresso blended with smooth soy milk.', 130,
  'Espresso, soy milk, ice cubes.',
- '["Ice"]'::jsonb, 15, 5, TRUE),
+ '[]'::jsonb, 15, 5, TRUE),
 ('Lemonade & Mint', 'Iced Drinks', 150.00,
  'Freshly squeezed lemonade infused with garden mint over ice.', 110,
  'Freshly squeezed lemon juice, water, sugar syrup, fresh mint leaves, ice cubes.',
- '["Ice", "Mint Leaves", "Sugar Syrup"]'::jsonb, 20, 5, TRUE),
+ '["Mint Leaves", "Sugar Syrup"]'::jsonb, 20, 5, TRUE),
 
 ('San Sebastian Cheesecake', 'Desserts', 275.00,
  'Caramelized Basque-style cheesecake with a creamy center, served with warm milk chocolate sauce.', 390,
@@ -317,7 +317,7 @@ INSERT INTO menu_item_add_on (item_id, addon_id)
 SELECT m.item_id, ad.addon_id
 FROM menu_item m
 JOIN menu_add_on ad ON (
-    (m.category IN ('Hot Coffee', 'Iced Drinks') AND m.name <> 'Lemonade & Mint' AND ad.name = 'Extra Espresso Shot')
+    (m.category IN ('Hot Coffee', 'Iced Drinks') AND m.name NOT IN ('Lemonade & Mint', 'Espresso') AND ad.name = 'Extra Espresso Shot')
     OR
     (m.name IN ('Classic Latte', 'Cappuccino', 'Iced Caramel Macchiato', 'Matcha Latte') AND ad.name IN ('Almond Milk', 'Oat Milk', 'Vanilla Syrup'))
     OR
