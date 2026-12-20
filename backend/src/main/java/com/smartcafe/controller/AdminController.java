@@ -2,6 +2,8 @@ package com.smartcafe.controller;
 
 import com.smartcafe.dto.admin.DailySummaryResponse;
 import com.smartcafe.dto.menu.AvailabilityRequest;
+import com.smartcafe.dto.menu.MenuAddOnDto;
+import com.smartcafe.dto.menu.MenuAddOnRequest;
 import com.smartcafe.dto.menu.MenuItemRequest;
 import com.smartcafe.dto.menu.MenuItemResponse;
 import com.smartcafe.dto.table.TableResponse;
@@ -57,7 +59,7 @@ public class AdminController {
     public ResponseEntity<TableResponse> updateTableStatus(
             @PathVariable Integer tableId,
             @Valid @RequestBody TableStatusUpdateRequest request) {
-        return ResponseEntity.ok(tableTrackingService.updateTableStatus(tableId, request.status()));
+        return ResponseEntity.ok(tableTrackingService.updateTableStatus(tableId, request.status(), request.shouldForce()));
     }
 
     @PostMapping("/menu")
@@ -101,5 +103,11 @@ public class AdminController {
     @Operation(summary = "Get daily orders, revenue, occupied tables, and low-stock summary")
     public ResponseEntity<DailySummaryResponse> getDailySummary() {
         return ResponseEntity.ok(adminSummaryService.getDailySummary());
+    }
+
+    @PostMapping("/add-ons")
+    @Operation(summary = "Create a new menu add-on")
+    public ResponseEntity<MenuAddOnDto> createAddOn(@Valid @RequestBody MenuAddOnRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(menuService.createAddOn(request));
     }
 }

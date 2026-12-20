@@ -5,6 +5,10 @@ import jakarta.validation.constraints.NotNull;
 
 public record TableStatusUpdateRequest(
         @NotNull(message = "status is required")
-        TableStatus status
+        TableStatus status,
+        Boolean force
 ) {
+    public boolean shouldForce() {
+        return Boolean.TRUE.equals(force);
+    }
 }
