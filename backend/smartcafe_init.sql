@@ -240,7 +240,7 @@ INSERT INTO menu_item (name, category, price, description, calories, ingredients
 ('Iced Caramel Macchiato', 'Iced Drinks', 220.00,
  'Chilled milk layered with vanilla, espresso, and caramel drizzle.', 220,
  'Cold cow milk, vanilla flavoring, espresso, caramel drizzle, ice cubes.',
- '["Caramel Drizzle"]'::jsonb, 16, 5, TRUE),
+ '[]'::jsonb, 16, 5, TRUE),
 ('Matcha Latte', 'Hot Coffee', 225.00,
  'Ceremonial Japanese matcha whisked with steamed milk.', 160,
  'Japanese matcha green tea powder, steamed cow milk, hot water.',
