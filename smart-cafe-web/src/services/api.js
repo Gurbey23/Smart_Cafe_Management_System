@@ -263,3 +263,20 @@ export function markTableVacant(tableId, token) {
     headers: adminHeaders(token),
   });
 }
+export function updateTableStatus(tableId, status, token, force = false) {
+  return apiRequest(`/api/admin/tables/${tableId}/status`, {
+    method: "PATCH",
+    headers: adminHeaders(token),
+    body: JSON.stringify({
+      status,
+      ...(force ? { force: true } : {}),
+    }),
+  });
+}
+export function createAddOn(data, token) {
+  return apiRequest("/api/admin/add-ons", {
+    method: "POST",
+    headers: adminHeaders(token),
+    body: JSON.stringify(data),
+  });
+}

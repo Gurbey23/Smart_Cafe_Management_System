@@ -4,6 +4,10 @@ import CustomerHeader from "../components/CustomerHeader";
 import AllergenFilter from "../components/AllergenFilter";
 import { recommendMenu, getAiHistory } from "../services/api";
 import { getGuestSessionId } from "../services/guestSession";
+import {
+  useTableSession,
+  getTableSessionError,
+} from "../services/tableSession";
 import "../styles/assistant.css";
 
 export default function AiPage({
@@ -12,17 +16,48 @@ export default function AiPage({
   selectedAllergens,
   setSelectedAllergens,
 }) {
+  const { refreshTable } = useTableSession();
+
+  const guestSessionId = getGuestSessionId();
+
+  const recommendationKey = `ai-recommendations:${guestSessionId}:${table.tableId}`;
+
+  const allergenKey = [...selectedAllergens].sort().join("|");
+
   const [query, setQuery] = useState("");
   const [messages, setMessages] = useState([]);
-  const [recommendations, setRecommendations] = useState([]);
+
+  const [savedRecommendations, setSavedRecommendations] = useState(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem(recommendationKey));
+    } catch {
+      return null;
+    }
+  });
+
   const [filterOpen, setFilterOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [now, setNow] = useState(Date.now);
 
-  const guestSessionId = getGuestSessionId();
+  const tableError = getTableSessionError(table, now);
+
+  const recommendations =
+    savedRecommendations?.allergenKey === allergenKey &&
+    Array.isArray(savedRecommendations.items)
+      ? savedRecommendations.items
+      : [];
 
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNow(Date.now());
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -60,6 +95,21 @@ export default function AiPage({
     };
   }, [table.tableId, guestSessionId]);
 
+  function saveRecommendations(items) {
+    const data = {
+      allergenKey,
+      items,
+    };
+
+    setSavedRecommendations(data);
+
+    try {
+      sessionStorage.setItem(recommendationKey, JSON.stringify(data));
+    } catch {
+      // Recommendations remain available in the current page.
+    }
+  }
+
   async function handleSend(event) {
     event.preventDefault();
 
@@ -67,15 +117,34 @@ export default function AiPage({
 
     if (!message || busy || loading) return;
 
+    const currentSessionError = getTableSessionError(table);
+
+    if (currentSessionError) {
+      setError(currentSessionError);
+      return;
+    }
+
     setBusy(true);
     setError("");
-    setRecommendations([]);
-
-    setMessages((previous) => [...previous, { role: "user", text: message }]);
-
-    setQuery("");
 
     try {
+      const latestTable = await refreshTable();
+      const sessionError = getTableSessionError(latestTable);
+
+      if (sessionError) {
+        throw new Error(sessionError);
+      }
+
+      setMessages((previous) => [
+        ...previous,
+        {
+          role: "user",
+          text: message,
+        },
+      ]);
+
+      setQuery("");
+
       const result = await recommendMenu({
         tableId: table.tableId,
         guestSessionId,
@@ -91,7 +160,7 @@ export default function AiPage({
         },
       ]);
 
-      setRecommendations(result.recommendedItems || []);
+      saveRecommendations(result.recommendedItems || []);
     } catch (err) {
       setError(err.message);
       setQuery(message);
@@ -147,7 +216,7 @@ export default function AiPage({
                 className="outline-button suggestion-button"
                 key={question}
                 onClick={() => setQuery(question)}
-                disabled={busy}
+                disabled={busy || Boolean(tableError)}
               >
                 {question}
               </button>
@@ -170,10 +239,15 @@ export default function AiPage({
               ))}
 
               {loading && <p>Loading chat...</p>}
+
               {busy && <p>Finding recommendations...</p>}
             </div>
 
-            {error && <p className="error-message">{error}</p>}
+            {error && (
+              <p className="error-message" role="alert">
+                {error}
+              </p>
+            )}
 
             {recommendations.length > 0 && (
               <div className="recommendation-list">
@@ -183,6 +257,7 @@ export default function AiPage({
                   <article className="recommendation-item" key={item.itemId}>
                     <div>
                       <strong>{item.name}</strong>
+
                       <p className="muted-text">{item.calories} kcal</p>
                     </div>
 
@@ -199,17 +274,32 @@ export default function AiPage({
               </div>
             )}
 
+            {tableError && (
+              <p className="error-message" role="alert">
+                {tableError}
+              </p>
+            )}
+
             <form className="chat-form" onSubmit={handleSend}>
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Ask about our menu..."
+                placeholder={
+                  tableError
+                    ? "Table session unavailable"
+                    : "Ask about our menu..."
+                }
                 maxLength={500}
                 aria-label="Message"
-                disabled={busy}
+                disabled={busy || Boolean(tableError)}
               />
 
-              <button type="submit" disabled={!query.trim() || busy || loading}>
+              <button
+                type="submit"
+                disabled={
+                  !query.trim() || busy || loading || Boolean(tableError)
+                }
+              >
                 Send
               </button>
             </form>
@@ -222,7 +312,7 @@ export default function AiPage({
           selectedAllergens={selectedAllergens}
           onApply={(values) => {
             setSelectedAllergens(values);
-            setRecommendations([]);
+            saveRecommendations([]);
             setFilterOpen(false);
           }}
           onClose={() => setFilterOpen(false)}
