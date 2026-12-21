@@ -122,7 +122,7 @@ export default function CartPage({ table, cart, setCart }) {
     0,
   );
 
-  const remaining =
+  const orderRemaining =
     order?.status === "UNDER_REVIEW" && order.expiresAt
       ? Math.max(
           0,
@@ -130,7 +130,27 @@ export default function CartPage({ table, cart, setCart }) {
         )
       : 0;
 
-  const canPay = order?.status === "UNDER_REVIEW" && remaining > 0;
+  const tableDeadline = table.sessionExpiresAt
+    ? new Date(table.sessionExpiresAt).getTime()
+    : null;
+
+  const tableRemaining =
+    tableDeadline === null
+      ? Infinity
+      : Math.max(0, Math.ceil((tableDeadline - now) / 1000));
+
+  const awaitingAutomaticExtension =
+    Boolean(tableDeadline) &&
+    table.status === "OCCUPIED" &&
+    table.active !== false &&
+    !table.sessionExtended &&
+    now >= tableDeadline &&
+    now < tableDeadline + 180000;
+
+  const remaining = tableError ? 0 : Math.min(orderRemaining, tableRemaining);
+
+  const canPay =
+    order?.status === "UNDER_REVIEW" && remaining > 0 && !tableError;
 
   const timeText =
     String(Math.floor(remaining / 60)).padStart(2, "0") +
@@ -308,7 +328,11 @@ export default function CartPage({ table, cart, setCart }) {
       if (new Date(latestOrder.expiresAt).getTime() <= Date.now()) {
         throw new Error("Your payment window has expired.");
       }
+      const finalSessionError = getTableSessionError(latestTable);
 
+      if (finalSessionError) {
+        throw new Error(finalSessionError);
+      }
       const receipt = await simulatePayment({
         orderId: latestOrder.orderId,
         guestSessionId,
@@ -357,7 +381,7 @@ export default function CartPage({ table, cart, setCart }) {
         }
       }
 
-      setError(err.message);
+      setError(err.message.replace(/\s*\(Luhn check failed\)/gi, ""));
 
       if (err.status === 402) {
         setPaymentFailed(true);
@@ -460,7 +484,9 @@ export default function CartPage({ table, cart, setCart }) {
                         ? "Payment unavailable"
                         : remaining > 0
                           ? "Under review"
-                          : "Time expired"}
+                          : awaitingAutomaticExtension && orderRemaining > 0
+                            ? "Extending table session"
+                            : "Time expired"}
                 </strong>
                 <span>{timeText}</span>
                 <p>Complete your payment within the payment window.</p>
@@ -522,7 +548,7 @@ export default function CartPage({ table, cart, setCart }) {
                       CVV
                       <input
                         name="cvv"
-                        type="password"
+                        type="text"
                         value={card.cvv}
                         onChange={updateCard}
                         inputMode="numeric"
@@ -548,10 +574,16 @@ export default function CartPage({ table, cart, setCart }) {
                   <p className="error-message">
                     {order.status === "CANCELLED"
                       ? "This order has been cancelled and can no longer be paid."
-                      : order.status === "EXPIRED" ||
-                          order.status === "UNDER_REVIEW"
+                      : order.status === "EXPIRED"
                         ? "Your payment window has expired."
-                        : "This order is no longer awaiting payment."}
+                        : order.status !== "UNDER_REVIEW"
+                          ? "This order is no longer awaiting payment."
+                          : orderRemaining <= 0
+                            ? "Your payment window has expired."
+                            : awaitingAutomaticExtension
+                              ? "Please wait while your table session is extended."
+                              : tableError ||
+                                "Your payment window has expired."}
                   </p>
 
                   <button

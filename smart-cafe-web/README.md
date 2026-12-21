@@ -27,14 +27,20 @@ through REST APIs.
 - One-time manual or automatic table session extension
 - Animated and dismissible session extension notifications
 - Table session validation before ordering and payment
+- Payment countdown limited by the remaining table session
 - Digital menu and category filtering
 - Product customization and size selection
+- Exclusive milk option selection
 - Add-ons and removable ingredients
 - Allergen filtering
 - Shopping cart and customer notes
+- Stock availability error handling
 - Simulated card payment
+- Automatic card number and expiration date formatting
 - Digital receipt and order tracking
 - AI-powered menu recommendations
+- Persistent latest AI recommendations during navigation
+- AI request validation against the active table session
 - Live table availability map
 
 ## Barista Features
@@ -54,9 +60,11 @@ through REST APIs.
 - Product image upload
 - Allergen and add-on assignments
 - Table QR code management
-- Word-prefix product search
+- Product-name prefix search
 - Live table status monitoring
-- Table vacating with active order validation
+- VACANT, OCCUPIED and RESERVED table status management
+- Confirmed force-vacate operation for tables with active orders
+- New add-on creation and product assignment
 
 ## Installation
 
@@ -107,6 +115,50 @@ VITE_API_URL=http://localhost:8080
 | /barista     | Barista panel                |
 | /admin       | Manager panel                |
 
+## Table Session Management
+
+- A table session initially lasts five minutes.
+- The session can be extended once by three minutes.
+- If manual extension has not been used, the active web client
+  requests an automatic extension when the initial session ends.
+- Customers receive an animated, dismissible notification
+  after automatic session extension.
+- The payment countdown uses the shorter of the order payment
+  window and the remaining table session.
+- New orders, payments and AI requests are blocked in the
+  web interface after the final table session expires.
+- After successful payment, the backend stops the table
+  countdown so customers can place additional orders.
+
+## Manager Table Management
+
+Managers can monitor and update table statuses:
+
+- VACANT
+- OCCUPIED
+- RESERVED
+
+Tables with active orders cannot normally be marked as
+VACANT or RESERVED.
+
+Managers can confirm a force-vacate operation when necessary.
+Existing order and payment records are preserved.
+
+## Add-on Management
+
+Managers can create new add-ons by specifying:
+
+- Add-on name
+- Add-on group
+- Extra price
+- Availability
+
+New add-ons are retrieved from the backend and can be assigned
+to menu products through the product editing form.
+
+Customers can select only one option from the Milk options
+group at a time. Other add-on groups retain multiple selection.
+
 ## Build and Code Quality
 
 ```bash
@@ -122,17 +174,25 @@ npm run lint
   from the backend.
 - QR codes use the current frontend origin. Access from
   other devices requires a reachable frontend address.
+- AI recommendations are stored in browser session storage
+  for the current customer, table and allergen preferences.
+- The manager dashboard includes the project presentation
+  date of December 22, 2026, without modifying actual sales data.
 
 ## Backend Integration Notes
 
 - Automatic table session extension is currently triggered
   by the active web client.
-- Server-side enforcement of table session expiration during
-  order creation and payment requires additional backend support.
-- Manager table management supports live table monitoring
-  and changing eligible tables to VACANT.
-- RESERVED and OCCUPIED status updates require additional
-  manager API endpoints.
+- Table session expiration is validated by both the web
+  client and backend during order creation and payment.
+- The payment countdown uses the shorter of the order
+  payment window and the remaining table session.
+- Manager table status updates use the authenticated
+  PATCH /api/admin/tables/{tableId}/status endpoint.
+- Force-vacate requires explicit manager confirmation.
+  Existing order and payment records are preserved.
+- New add-ons are created through the authenticated
+  POST /api/admin/add-ons endpoint.
 - Stock-related API errors are displayed to customers.
   Detailed cancellation reasons require backend support.
 - Savory Bites is used as the frontend display label while

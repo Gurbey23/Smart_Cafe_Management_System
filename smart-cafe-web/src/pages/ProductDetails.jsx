@@ -38,12 +38,27 @@ export default function ProductDetails({ id, onAddToCart }) {
     };
   }, [id]);
 
-  function toggleAddOn(addonId) {
-    setSelectedAddOns((previous) =>
-      previous.includes(addonId)
-        ? previous.filter((id) => id !== addonId)
-        : [...previous, addonId],
-    );
+  function toggleAddOn(addon) {
+    setSelectedAddOns((previous) => {
+      if (previous.includes(addon.addonId)) {
+        return previous.filter((id) => id !== addon.addonId);
+      }
+
+      if (addon.addonGroup.trim().toLowerCase() === "milk options") {
+        const sameGroupIds = product.addOns
+          .filter(
+            (item) => item.addonGroup.trim().toLowerCase() === "milk options",
+          )
+          .map((item) => item.addonId);
+
+        return [
+          ...previous.filter((id) => !sameGroupIds.includes(id)),
+          addon.addonId,
+        ];
+      }
+
+      return [...previous, addon.addonId];
+    });
   }
 
   function toggleIngredient(ingredient) {
@@ -217,7 +232,7 @@ export default function ProductDetails({ id, onAddToCart }) {
                   <input
                     type="checkbox"
                     checked={selectedAddOns.includes(addon.addonId)}
-                    onChange={() => toggleAddOn(addon.addonId)}
+                    onChange={() => toggleAddOn(addon)}
                     disabled={!addon.isAvailable}
                   />
 

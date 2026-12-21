@@ -3,7 +3,7 @@ import "../styles/staff.css";
 
 const statuses = ["VACANT", "OCCUPIED", "RESERVED"];
 
-export default function AdminTableManagement({ tables, busy, onVacate }) {
+export default function AdminTableManagement({ tables, busy, onStatusChange }) {
   const [selectedId, setSelectedId] = useState(null);
 
   const selectedTable = tables.find((table) => table.tableId === selectedId);
@@ -74,37 +74,29 @@ export default function AdminTableManagement({ tables, busy, onVacate }) {
             <p>Active orders: {selectedTable.activeOrderCount}</p>
 
             <div className="admin-table-actions">
-              <button
-                className="outline-button"
-                disabled={
-                  busy ||
-                  selectedTable.status === "VACANT" ||
-                  selectedTable.hasActiveOrder ||
-                  selectedTable.active === false
-                }
-                onClick={() => onVacate(selectedTable)}
-              >
-                Mark as vacant
-              </button>
-
-              <button className="outline-button" disabled>
-                Mark as occupied
-              </button>
-
-              <button className="outline-button" disabled>
-                Mark as reserved
-              </button>
+              {statuses.map((status) => (
+                <button
+                  key={status}
+                  type="button"
+                  className="outline-button"
+                  disabled={
+                    busy ||
+                    selectedTable.status === status ||
+                    selectedTable.active === false
+                  }
+                  onClick={() => onStatusChange(selectedTable, status)}
+                >
+                  Mark as {status.toLowerCase()}
+                </button>
+              ))}
             </div>
 
             {selectedTable.hasActiveOrder && (
               <p className="muted-text">
-                Tables with active orders cannot be vacated.
+                This table has active orders. Vacating it requires additional
+                confirmation.
               </p>
             )}
-
-            <p className="muted-text">
-              Occupied and reserved status updates require backend support.
-            </p>
           </div>
         ) : (
           <p className="muted-text">Select a table to manage its status.</p>

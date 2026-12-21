@@ -3,6 +3,7 @@ import { categoryLabel } from "../services/categoryLabels";
 import { QRCodeSVG } from "qrcode.react";
 import StaffHeader from "../components/StaffHeader";
 import MenuItemForm from "../components/MenuItemForm";
+import AdminAddOnForm from "../components/AdminAddOnForm";
 import AdminTableManagement from "../components/AdminTableManagement";
 
 import {
@@ -18,7 +19,8 @@ import {
   uploadMenuImage,
   getAdminTables,
   rotateTableQr,
-  markTableVacant,
+  createAddOn,
+  updateTableStatus,
 } from "../services/api";
 
 import "../styles/admin.css";
@@ -278,15 +280,35 @@ export default function AdminPage({ staff, onLogout }) {
     );
   }
 
-  async function handleVacate(table) {
-    if (!window.confirm(`Mark table ${table.tableNumber} as vacant?`)) {
-      return;
-    }
+  async function handleTableStatusChange(table, status) {
+    if (busy || table.status === status) return;
 
-    await execute(
-      () => markTableVacant(table.tableId, token),
-      `Table ${table.tableNumber} marked as vacant.`,
-    );
+    await execute(async () => {
+      try {
+        await updateTableStatus(table.tableId, status, token);
+      } catch (err) {
+        const activeOrderConflict =
+          err.status === 409 && /active or unpaid orders/i.test(err.message);
+
+        if (status !== "VACANT" || !activeOrderConflict) {
+          throw err;
+        }
+
+        const confirmed = window.confirm(
+          `Table ${table.tableNumber} has active or unserved orders. ` +
+            "Do you want to force it to VACANT?\n\n" +
+            "Existing order and payment records will not be deleted.",
+        );
+
+        if (!confirmed) {
+          throw new Error("Table was not vacated. Active orders remain.", {
+            cause: err,
+          });
+        }
+
+        await updateTableStatus(table.tableId, status, token, true);
+      }
+    }, `Table ${table.tableNumber} marked as ${status.toLowerCase()}.`);
   }
   async function handleRotate(table) {
     if (!window.confirm(`Generate a new QR code for ${table.tableNumber}?`)) {
@@ -299,30 +321,26 @@ export default function AdminPage({ staff, onLogout }) {
     );
   }
 
-  const words = (text) =>
-    String(text ?? "")
+  const normalizedSearch = search.trim().toLowerCase();
+
+  const filteredProducts = products.filter((item) =>
+    String(item.name ?? "")
+      .trim()
       .toLowerCase()
-      .split(/[^\p{L}\p{N}]+/u)
-      .filter(Boolean);
-
-  const wanted = words(search);
-
-  const matches = (text) =>
-    wanted.every((query) => words(text).some((word) => word.startsWith(query)));
-
-  const byName = products.filter((item) => matches(item.name));
-
-  const filteredProducts = byName.length
-    ? byName
-    : products.filter((item) => matches(categoryLabel(item.category)));
+      .startsWith(normalizedSearch),
+  );
   function renderDashboard() {
     if (!summary) return <p>No summary available.</p>;
 
     return (
       <>
-        <p className="muted-text">
-          {summary.date} · {summary.timezone}
-        </p>
+        <p className="muted-text">Presentation date: 2026-12-22</p>
+
+        {summary.date !== "2026-12-22" && (
+          <p className="muted-text">
+            Daily summary: {summary.date} · {summary.timezone}
+          </p>
+        )}
 
         <div className="admin-stats">
           {[
@@ -557,11 +575,22 @@ export default function AdminPage({ staff, onLogout }) {
       </section>
     );
   }
-
+  async function handleCreateAddOn(data) {
+    return execute(
+      () => createAddOn(data, token),
+      `${data.name} added successfully.`,
+    );
+  }
   function renderAddOns() {
     return (
       <>
-        <section className="checkout-card">
+        <AdminAddOnForm
+          addOns={addOns}
+          busy={busy}
+          onSave={handleCreateAddOn}
+        />
+
+        <section className="checkout-card admin-section">
           <h2>Available add-ons</h2>
 
           {addOns.map((addon) => (
@@ -707,7 +736,7 @@ export default function AdminPage({ staff, onLogout }) {
                 <AdminTableManagement
                   tables={tables}
                   busy={busy}
-                  onVacate={handleVacate}
+                  onStatusChange={handleTableStatusChange}
                 />
               )}
               {section === "Table QR codes" && renderQrCodes()}
