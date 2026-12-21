@@ -280,3 +280,9 @@ export function createAddOn(data, token) {
     body: JSON.stringify(data),
   });
 }
+export function deleteAddOn(id, token) {
+  return apiRequest(`/api/admin/add-ons/${id}`, {
+    method: "DELETE",
+    headers: adminHeaders(token),
+  });
+}

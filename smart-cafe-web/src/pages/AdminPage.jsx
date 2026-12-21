@@ -20,6 +20,7 @@ import {
   getAdminTables,
   rotateTableQr,
   createAddOn,
+  deleteAddOn,
   updateTableStatus,
 } from "../services/api";
 
@@ -581,6 +582,20 @@ export default function AdminPage({ staff, onLogout }) {
       `${data.name} added successfully.`,
     );
   }
+  async function handleDeleteAddOn(addon) {
+    if (
+      !window.confirm(
+        `Delete ${addon.name}? It will also be removed from assigned products.`,
+      )
+    ) {
+      return;
+    }
+
+    await execute(
+      () => deleteAddOn(addon.addonId, token),
+      `${addon.name} deleted successfully.`,
+    );
+  }
   function renderAddOns() {
     return (
       <>
@@ -600,7 +615,18 @@ export default function AdminPage({ staff, onLogout }) {
                 <p className="muted-text">{addon.addonGroup}</p>
               </div>
 
-              <strong>₺{Number(addon.extraPrice).toFixed(2)}</strong>
+              <div className="admin-row-actions">
+                <strong>₺{Number(addon.extraPrice).toFixed(2)}</strong>
+
+                <button
+                  type="button"
+                  className="remove-button"
+                  disabled={busy}
+                  onClick={() => handleDeleteAddOn(addon)}
+                >
+                  Delete
+                </button>
+              </div>
             </div>
           ))}
         </section>

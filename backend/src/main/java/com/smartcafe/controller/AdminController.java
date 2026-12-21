@@ -110,4 +110,10 @@ public class AdminController {
     public ResponseEntity<MenuAddOnDto> createAddOn(@Valid @RequestBody MenuAddOnRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(menuService.createAddOn(request));
     }
+    @DeleteMapping("/add-ons/{id}")
+@Operation(summary = "Delete a menu add-on")
+public ResponseEntity<Void> deleteAddOn(@PathVariable Integer id) {
+    menuService.deleteAddOn(id);
+    return ResponseEntity.noContent().build();
+}
 }

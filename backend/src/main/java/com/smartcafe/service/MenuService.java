@@ -331,4 +331,14 @@ public class MenuService {
                 addOns,
                 allergens);
     }
+    @Transactional
+public void deleteAddOn(Integer id) {
+    MenuAddOn addOn = menuAddOnRepository.findById(id)
+            .orElseThrow(() ->
+                    new ResourceNotFoundException(
+                            "Add-on not found: " + id));
+
+    menuAddOnRepository.delete(addOn);
+    menuAddOnRepository.flush();
+}
 }
