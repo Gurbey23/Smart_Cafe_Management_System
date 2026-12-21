@@ -120,6 +120,49 @@ void main() {
     await close(tester, d);
   });
 
+  testWidgets('masa süresi bitince AI asistana yeni soru sorulamaz', (
+    tester,
+  ) async {
+    tallView(tester);
+    var asked = 0;
+    var left = 300;
+    final d = await pumpApp(tester, (req) {
+      if (req.path == '/api/ai/recommend') asked++;
+      if (req.path.startsWith('/api/tables/')) {
+        return (200, tableJson(remaining: left, extended: true));
+      }
+      return cafeBackend()(req);
+    });
+    await tester.runAsync(() => d.table.enterWithCode('2615'));
+    d.scope.tabs.go(CustomerTab.assistant);
+    await settle(tester);
+
+    // Süre varken soru gider, cevap gelir.
+    final input = find.byKey(const Key('ai-input'));
+    await tester.enterText(input, 'Something cold');
+    await tester.tap(find.byKey(const Key('ai-send')));
+    await waitFor(tester, find.byKey(const Key('ai-add-9')));
+    expect(asked, 1);
+
+    // Yazarken süre biter: alan ve gönder düğmesi kapanır, sohbet kalır.
+    await tester.enterText(input, 'Another one');
+    left = 0;
+    await tester.runAsync(d.table.refresh);
+    await settle(tester);
+    expect(tester.widget<TextField>(input).enabled, isFalse);
+    expect(
+      tester.widget<IconButton>(find.byKey(const Key('ai-send'))).onPressed,
+      isNull,
+    );
+    expect(find.text('Something cold'), findsOneWidget);
+    // Klavyedeki gönder tuşu da istek atmaz.
+    tester.widget<TextField>(input).onSubmitted!('Another one');
+    await settle(tester);
+    expect(asked, 1);
+
+    await close(tester, d);
+  });
+
   testWidgets('stok bitti: ham hata yerine "Out of stock" uyarısı', (
     tester,
   ) async {

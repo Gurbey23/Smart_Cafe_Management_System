@@ -59,13 +59,17 @@ class AppSession extends ChangeNotifier {
     await _store.saveGuestSessionId(id);
   }
 
-  /// POST /api/auth/login. Garson modu yalnızca WAITER/MANAGER rolüne açılır.
+  static const notWaiterMessage =
+      'Only waiter accounts can sign in to the mobile app. Managers and '
+      'baristas use the web panel.';
+
+  /// POST /api/auth/login. Garson modu yalnızca WAITER rolüne açılır.
   Future<void> loginWaiter(String email, String password) async {
     final s = await _api.login(email, password);
     if (!s.canUseWaiterMode) {
       throw ApiException(
         statusCode: 403,
-        message: 'This account (${s.role}) cannot use waiter mode.',
+        message: notWaiterMessage,
       );
     }
     _staff = s;
