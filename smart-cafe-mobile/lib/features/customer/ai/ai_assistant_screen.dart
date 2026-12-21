@@ -23,7 +23,8 @@ const _suggestions = [
 
 /// AI menü asistanı (Penpot 09-ai-assistant, 10-ai-recommendations).
 /// Seçili alerjenler menü filtresiyle ortaktır ve `selectedAllergens` olarak
-/// gönderilir; sunucu önerileri alerjene göre keser.
+/// gönderilir; sunucu önerileri alerjene göre keser. Masa süresi bitince
+/// yeni soru sorulamaz; önceki sohbet okunabilir kalır.
 class AiAssistantScreen extends StatefulWidget {
   const AiAssistantScreen({super.key});
 
@@ -67,8 +68,9 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   }
 
   Future<void> _send(String text) async {
-    final tableId = context.read<TableSession>().tableId;
-    if (tableId == null || text.trim().isEmpty) return;
+    final table = context.read<TableSession>();
+    final tableId = table.tableId;
+    if (tableId == null || table.timeUp || text.trim().isEmpty) return;
     _input.clear();
     final chat = context.read<AiChat>();
     final send = chat.send(
@@ -87,6 +89,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     final chat = context.watch<AiChat>();
     final excluded = context.watch<MenuState>().excluded.toList()..sort();
     final empty = chat.messages.isEmpty;
+    final timeUp = context.select<TableSession, bool>((t) => t.timeUp);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -115,7 +118,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: OutlinedButton(
-                      onPressed: chat.sending ? null : () => _send(s),
+                      onPressed: chat.sending || timeUp ? null : () => _send(s),
                       style: OutlinedButton.styleFrom(
                         alignment: Alignment.centerLeft,
                         side: const BorderSide(color: AppColors.sand),
@@ -153,8 +156,12 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         ),
         _Composer(
           controller: _input,
-          enabled: !chat.sending,
-          hint: empty ? 'Ask about the menu…' : 'Ask a follow-up…',
+          enabled: !chat.sending && !timeUp,
+          hint: timeUp
+              ? 'Table time is up'
+              : empty
+                  ? 'Ask about the menu…'
+                  : 'Ask a follow-up…',
           onSend: _send,
         ),
       ],

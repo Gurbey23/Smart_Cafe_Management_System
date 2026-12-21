@@ -20,8 +20,9 @@ class StaffSession {
   /// MANAGER / BARISTA / WAITER
   final String role;
 
-  /// Garson uç noktaları WAITER ve MANAGER'a açık.
-  bool get canUseWaiterMode => role == 'WAITER' || role == 'MANAGER';
+  /// Mobil uygulamaya yalnızca garson girer. Backend garson uç noktalarını
+  /// MANAGER'a da açar ama yönetici ve barista web panelini kullanır.
+  bool get canUseWaiterMode => role == 'WAITER';
 
   bool isExpired(DateTime nowUtc) =>
       expiresAt != null && !nowUtc.isBefore(expiresAt!);

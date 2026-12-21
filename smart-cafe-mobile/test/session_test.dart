@@ -60,12 +60,24 @@ void main() {
     expect(restored.staff?.fullName, 'Mehmet Efe');
   });
 
-  test('barista hesabı garson moduna giremez', () async {
-    final s = await buildSession((_) => (200, loginBody('BARISTA')));
-    await expectLater(s.loginWaiter('Maksu@smartcafe.com', 'x'),
-        throwsA(isA<ApiException>().having((e) => e.isForbidden, '403', isTrue)));
+  for (final role in ['BARISTA', 'MANAGER']) {
+    test('$role hesabı mobile giremez', () async {
+      final s = await buildSession((_) => (200, loginBody(role)));
+      await expectLater(s.loginWaiter('staff@smartcafe.com', 'x'),
+          throwsA(isA<ApiException>().having((e) => e.isForbidden, '403', isTrue)));
+      expect(s.mode, AppMode.none);
+      expect(s.staffToken, isNull);
+    });
+  }
+
+  test('eski sürümde açık kalmış yönetici oturumu geri yüklenmez', () async {
+    SharedPreferences.setMockInitialValues({'app_mode': 'waiter'});
+    FlutterSecureStorage.setMockInitialValues({
+      'staff_session': jsonEncode(loginBody('MANAGER')),
+    });
+    final s = await buildSession((_) => (200, null));
     expect(s.mode, AppMode.none);
-    expect(s.staffToken, isNull);
+    expect(s.staff, isNull);
   });
 
   test('süresi dolmuş JWT geri yüklenmez', () async {
